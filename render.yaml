@@ -17,9 +17,8 @@ services:
       - key: PYTHON_VERSION
         value: 3.11.9
 
-  - type: web
+  - type: static
     name: estatex-light
-    runtime: static
     plan: free
     buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: frontend/dist
