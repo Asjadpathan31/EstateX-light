@@ -1,133 +1,62 @@
-# 🏠 EstateX — Premium Real Estate Platform
+# EstateX Light — Real Estate Platform
 
-**React + Flask | Light Theme | 300 Pre-seeded Properties | JWT Auth | Full CRUD**
+React + Flask real-estate application with property discovery, account workflows, listings, saved properties and reviews.
 
----
+## Local setup
 
-## ⚡ Quick Start
+### Backend
 
-### Backend (Terminal 1)
 ```bash
 cd backend
-python -m venv venv
-
-# Activate:
-venv\Scripts\activate        # Windows
-source venv/bin/activate     # Mac/Linux
-
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python seed.py               # Seed 300 properties (run ONCE)
-python run.py                # Server starts on http://localhost:5000
+python seed.py
+python run.py
 ```
 
-### Frontend (Terminal 2)
+The API runs at `http://localhost:5000`. The health endpoint is `/api/health`.
+
+### Frontend
+
+In a second terminal:
+
 ```bash
 cd frontend
 npm install
-npm run dev                  # Opens http://localhost:5173
+npm run dev
 ```
 
----
+The Vite development server runs at `http://localhost:5173` and proxies `/api` requests to the local Flask API.
 
-## 👤 Demo Accounts (after seed.py)
-| Email | Password |
-|-------|----------|
-| asjad@demo.com | demo1234 |
-| priya@demo.com | demo1234 |
-| rohit@demo.com | demo1234 |
+For a separately hosted API, set `VITE_API_URL` to the full API base URL including `/api`, for example `https://your-api.example.com/api`.
 
----
+## Free deployment blueprint
 
-## 📁 Project Structure
-```
-EstateX/
-├── backend/
-│   ├── app/
-│   │   ├── __init__.py          Flask app factory
-│   │   ├── config.py            JWT + DB config
-│   │   ├── models.py            User, Property, SavedProperty, Review
-│   │   ├── auth.py              Login / Signup / Refresh / /me
-│   │   ├── property_routes.py   Full CRUD + Save + Filter + Pagination
-│   │   ├── user_routes.py       Profile + Password change
-│   │   ├── review_routes.py     Star reviews per property
-│   │   └── routes.py            Health check
-│   ├── run.py                   Entry point (auto creates DB)
-│   ├── seed.py                  ← RUN THIS for 300 properties
-│   └── requirements.txt
-│
-└── frontend/
-    ├── src/
-    │   ├── main.jsx             Entry point
-    │   ├── App.jsx              Router + Protected routes
-    │   ├── index.css            Light premium design system
-    │   ├── api/api.js           Axios + JWT auto-refresh
-    │   ├── context/AuthContext  Global auth state
-    │   ├── utils/               format.js, images.js
-    │   ├── components/          Navbar, Footer, PropertyCard, ScrollToTop
-    │   └── pages/               Home, Login, Register, Properties,
-    │                            PropertyDetail, AddProperty, Dashboard
-    ├── index.html               Playfair Display + Plus Jakarta Sans fonts
-    ├── package.json
-    ├── vite.config.js
-    └── tailwind.config.js
-```
+This repository includes a Render Blueprint in `render.yaml` for:
+- a free Flask web service;
+- a free static Vite frontend;
+- generated `SECRET_KEY` and `JWT_SECRET_KEY` values;
+- a configured frontend origin and API URL.
 
----
+To provision it, sign in to Render, create a new Blueprint deployment, and select this GitHub repository. The blueprint file prepares the services; it does not create a Render account or deploy without that account authorization.
 
-## 🌐 API Endpoints
+**Free-tier data warning:** the current default database is SQLite. Free web-service filesystems may be ephemeral, so records can be lost when the service restarts or redeploys. For persistent production data, configure a managed PostgreSQL database and set `DATABASE_URL` before using real customer data. Free web services may also sleep while idle.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/auth/signup | Register |
-| POST | /api/auth/login | Login |
-| POST | /api/auth/refresh | Refresh token |
-| GET | /api/auth/me | Current user |
-| GET | /api/properties/ | List all (with filters) |
-| GET | /api/properties/featured | Featured 9 |
-| GET | /api/properties/stats | Counts |
-| GET | /api/properties/:id | Detail + view++ |
-| POST | /api/properties/add | Create (auth) |
-| PUT | /api/properties/update/:id | Update (auth + owner) |
-| DELETE | /api/properties/delete/:id | Delete (auth + owner) |
-| POST | /api/properties/save/:id | Toggle save (auth) |
-| GET | /api/properties/saved | Saved list (auth) |
-| GET | /api/properties/my-listings | User's listings (auth) |
-| GET | /api/reviews/:property_id | Get reviews |
-| POST | /api/reviews/:property_id | Add review (auth) |
-| PUT | /api/users/profile | Update profile (auth) |
-| PUT | /api/users/change-password | Change password (auth) |
+## Security and demo data
 
----
+- Set unique production secrets through environment variables; never commit secrets.
+- `seed.py` is intended for local demo data only. Do not expose seeded demo credentials as real accounts.
+- Do not enter real payment details or sensitive personal information in a demo deployment.
+- CORS permits localhost by default. Add the exact deployed frontend origin to `FRONTEND_ORIGINS` if the hosting URL changes.
 
-## 🚀 Deploy on Render + Vercel
+## Project structure
 
-### Backend → Render (free)
-1. Go to render.com → New → Web Service
-2. Connect your GitHub repo
-3. Settings:
-   - Root: `backend`
-   - Build: `pip install -r requirements.txt`
-   - Start: `gunicorn run:app`
-4. Add env vars: `SECRET_KEY`, `JWT_SECRET_KEY`
-5. Deploy → copy the URL (e.g. https://estatex-api.onrender.com)
-
-### Frontend → Vercel (free)
-1. Go to vercel.com → Import project from GitHub
-2. Root: `frontend`
-3. Add env var: `VITE_API_URL=https://estatex-api.onrender.com/api`
-4. In `frontend/src/api/api.js`, change:
-   ```js
-   baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api'
-   ```
-5. Deploy → Live!
-
----
-
-## Repository safety
-
-- Clone the repository into a new folder; do not delete or overwrite an existing repository's contents as part of setup.
-- Configure production secrets using environment variables. The demo accounts above are for local seeded development only; change or disable them before any public deployment.
-- Keep the frontend and backend setup steps separate as described above.
+- `backend/app/` — Flask application, models and API routes
+- `backend/seed.py` — local sample data
+- `frontend/src/` — React application
+- `render.yaml` — free Render deployment blueprint
 
 ## Author
 

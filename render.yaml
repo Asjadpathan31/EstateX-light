@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: estatex-light-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT run:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: FRONTEND_ORIGINS
+        value: https://estatex-light.onrender.com,http://localhost:5173
+      - key: PYTHON_VERSION
+        value: 3.11.9
+
+  - type: static
+    name: estatex-light
+    plan: free
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://estatex-light-api.onrender.com/api
