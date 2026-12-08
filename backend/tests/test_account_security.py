@@ -1,4 +1,5 @@
 import re
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -137,3 +138,40 @@ def test_forgot_password_response_does_not_disclose_account_existence(verificati
     assert existing.status_code == missing.status_code == 200
     assert existing.get_json() == missing.get_json()
     assert len(outbox) == 2
+
+
+
+def test_resend_verification_rotates_previous_single_use_token(verification_client):
+    client, outbox, _app = verification_client
+    assert _signup(client).status_code == 201
+    original_token = _token_from_email(outbox[0])
+
+    resent = client.post("/api/auth/resend-verification", json={
+        "email": "verified@example.com"
+    })
+    assert resent.status_code == 200
+    assert len(outbox) == 2
+    replacement_token = _token_from_email(outbox[1])
+    assert replacement_token != original_token
+
+    stale = client.post("/api/auth/verify-email", json={"token": original_token})
+    assert stale.status_code == 400
+    current = client.post("/api/auth/verify-email", json={"token": replacement_token})
+    assert current.status_code == 200
+
+
+def test_expired_verification_token_cannot_be_consumed(verification_client):
+    client, outbox, app = verification_client
+    assert _signup(client).status_code == 201
+    token = _token_from_email(outbox[0])
+
+    with app.app_context():
+        action = AccountActionToken.query.one()
+        action.expires_at = datetime.utcnow() - timedelta(seconds=1)
+        db.session.commit()
+
+    expired = client.post("/api/auth/verify-email", json={"token": token})
+    assert expired.status_code == 400
+    with app.app_context():
+        action = AccountActionToken.query.one()
+        assert action.used_at is None
