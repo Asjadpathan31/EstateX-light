@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
 from .models import User
-from . import db, bcrypt
+from . import db, bcrypt, limiter
 
 auth = Blueprint("auth", __name__)
 
@@ -13,6 +13,7 @@ def _payload():
 
 
 @auth.route("/signup", methods=["POST"])
+@limiter.limit("5 per hour")
 def signup():
     d = _payload()
     username = d.get("username", "")
@@ -48,6 +49,7 @@ def signup():
 
 
 @auth.route("/login", methods=["POST"])
+@limiter.limit("5 per minute")
 def login():
     d = _payload()
     email, password = d.get("email", ""), d.get("password", "")
@@ -68,6 +70,7 @@ def login():
 
 
 @auth.route("/refresh", methods=["POST"])
+@limiter.limit("10 per minute")
 @jwt_required(refresh=True)
 def refresh():
     return jsonify({"access_token": create_access_token(identity=get_jwt_identity())})
