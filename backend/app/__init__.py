@@ -58,10 +58,22 @@ def create_app(test_config=None):
     limiter.init_app(app)
     jwt.init_app(app)
 
+    @jwt.additional_claims_loader
+    def add_auth_token_version(identity):
+        from .models import User
+        user = db.session.get(User, int(identity))
+        return {"auth_token_version": user.auth_token_version if user else -1}
+
     @jwt.token_in_blocklist_loader
     def is_token_revoked(jwt_header, jwt_payload):
-        from .models import RevokedToken
-        return RevokedToken.query.filter_by(jti=jwt_payload["jti"]).first() is not None
+        from .models import RevokedToken, User
+        if RevokedToken.query.filter_by(jti=jwt_payload["jti"]).first() is not None:
+            return True
+        user = db.session.get(User, int(jwt_payload["sub"]))
+        if user is None:
+            return True
+        # Tokens issued before the version column existed default to version 0.
+        return jwt_payload.get("auth_token_version", 0) != user.auth_token_version
 
     bcrypt.init_app(app)
 
