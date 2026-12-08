@@ -1,5 +1,14 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity, get_jwt
+from flask_jwt_extended import (
+    create_access_token,
+    create_refresh_token,
+    jwt_required,
+    get_jwt_identity,
+    get_jwt,
+    set_access_cookies,
+    set_refresh_cookies,
+    unset_jwt_cookies,
+)
 from sqlalchemy.exc import IntegrityError
 from .models import User, RevokedToken
 from . import db, bcrypt, limiter
@@ -10,6 +19,25 @@ auth = Blueprint("auth", __name__)
 def _payload():
     data = request.get_json(silent=True)
     return data if isinstance(data, dict) else {}
+
+
+def _session_response(payload, access_token=None, refresh_token=None, status=200):
+    response = jsonify(payload)
+    if access_token and refresh_token:
+        set_access_cookies(response, access_token)
+        set_refresh_cookies(response, refresh_token)
+
+        # Preserve header-token response compatibility only for isolated legacy
+        # tests/clients explicitly configured to use Authorization headers.
+        # The default and production configuration is cookie-only.
+        if "headers" in current_app.config.get("JWT_TOKEN_LOCATION", []):
+            response_payload = dict(payload)
+            response_payload["access_token"] = access_token
+            response_payload["refresh_token"] = refresh_token
+            response = jsonify(response_payload)
+            set_access_cookies(response, access_token)
+            set_refresh_cookies(response, refresh_token)
+    return response, status
 
 
 @auth.route("/signup", methods=["POST"])
@@ -40,12 +68,12 @@ def signup():
         db.session.rollback()
         return jsonify({"message": "Email already registered"}), 409
 
-    return jsonify({
-        "message": "Account created successfully",
-        "access_token": create_access_token(identity=str(user.id)),
-        "refresh_token": create_refresh_token(identity=str(user.id)),
-        "user": user.to_dict()
-    }), 201
+    return _session_response(
+        {"message": "Account created successfully", "user": user.to_dict()},
+        create_access_token(identity=str(user.id)),
+        create_refresh_token(identity=str(user.id)),
+        201,
+    )
 
 
 @auth.route("/login", methods=["POST"])
@@ -61,12 +89,11 @@ def login():
     user = User.query.filter_by(email=email).first()
     if not user or not bcrypt.check_password_hash(user.password, password):
         return jsonify({"message": "Invalid credentials"}), 401
-    return jsonify({
-        "message": "Login successful",
-        "access_token": create_access_token(identity=str(user.id)),
-        "refresh_token": create_refresh_token(identity=str(user.id)),
-        "user": user.to_dict()
-    })
+    return _session_response(
+        {"message": "Login successful", "user": user.to_dict()},
+        create_access_token(identity=str(user.id)),
+        create_refresh_token(identity=str(user.id)),
+    )
 
 
 @auth.route("/refresh", methods=["POST"])
@@ -83,10 +110,11 @@ def refresh():
         # A concurrent refresh may have consumed this one-time token first.
         db.session.rollback()
         return jsonify({"message": "Refresh token has already been used"}), 401
-    return jsonify({
-        "access_token": create_access_token(identity=get_jwt_identity()),
-        "refresh_token": create_refresh_token(identity=get_jwt_identity()),
-    })
+    return _session_response(
+        {"message": "Session refreshed"},
+        create_access_token(identity=get_jwt_identity()),
+        create_refresh_token(identity=get_jwt_identity()),
+    )
 
 
 @auth.route("/logout", methods=["POST"])
@@ -101,7 +129,9 @@ def logout():
     except IntegrityError:
         db.session.rollback()
         return jsonify({"message": "Refresh token has already been used"}), 401
-    return jsonify({"message": "Logged out successfully"})
+    response = jsonify({"message": "Logged out successfully"})
+    unset_jwt_cookies(response)
+    return response
 
 
 @auth.route("/me", methods=["GET"])
