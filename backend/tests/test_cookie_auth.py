@@ -113,3 +113,29 @@ def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
     assert logged_out.status_code == 200
     assert cookie_client.get_cookie("access_token_cookie", path="/api/") is None
     assert cookie_client.get_cookie("refresh_token_cookie", path="/api/auth") is None
+
+
+def test_cookie_cors_allows_configured_frontend_with_credentials(cookie_client):
+    response = cookie_client.options(
+        "/api/auth/login",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-csrf-token",
+        },
+    )
+    assert response.headers.get("Access-Control-Allow-Origin") == "http://localhost:5173"
+    assert response.headers.get("Access-Control-Allow-Credentials") == "true"
+    assert "X-CSRF-TOKEN" in response.headers.get("Access-Control-Allow-Headers", "")
+
+
+def test_cookie_cors_rejects_unconfigured_frontend_origin(cookie_client):
+    response = cookie_client.options(
+        "/api/auth/login",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert response.headers.get("Access-Control-Allow-Origin") is None
+    assert response.headers.get("Access-Control-Allow-Credentials") is None
