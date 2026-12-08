@@ -78,3 +78,83 @@ def test_public_listing_does_not_expose_seller_contact_details(client):
     assert listing["owner"]["username"] == "Property Owner"
     assert "email" not in listing["owner"]
     assert "phone" not in listing["owner"]
+
+
+def _create_user(client, email):
+    response = client.post("/api/auth/signup", json={
+        "username": "API Tester",
+        "email": email,
+        "password": "strongpass123",
+    })
+    return response.get_json()["access_token"]
+
+
+def _create_property(client, token):
+    return client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Validated home",
+        "description": "A property used for API tests",
+        "price": 2500000,
+        "location": "Kothrud",
+        "city": "Pune",
+        "property_type": "apartment",
+        "listing_type": "sell",
+    })
+
+
+def test_auth_endpoints_reject_malformed_payloads(client):
+    assert client.post("/api/auth/signup", data="not-json").status_code == 400
+    assert client.post("/api/auth/login", json={"email": [], "password": "x"}).status_code == 400
+
+
+def test_property_creation_rejects_invalid_values(client):
+    token = _create_user(client, "invalid-property@example.com")
+    response = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Bad price",
+        "description": "Invalid property",
+        "price": -100,
+        "location": "Pune",
+        "city": "Pune",
+        "property_type": "apartment",
+    })
+    assert response.status_code == 400
+    assert "price" in response.get_json()["errors"]
+
+
+def test_property_update_is_owner_only(client):
+    owner_token = _create_user(client, "owner2@example.com")
+    other_token = _create_user(client, "other@example.com")
+    created = _create_property(client, owner_token)
+    property_id = created.get_json()["property"]["id"]
+    response = client.put(f"/api/properties/update/{property_id}", headers={
+        "Authorization": f"Bearer {other_token}",
+    }, json={"title": "Hijacked title"})
+    assert response.status_code == 403
+
+
+def test_duplicate_reviews_are_rejected(client):
+    token = _create_user(client, "reviewer@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    first = client.post(f"/api/reviews/{property_id}", headers=headers,
+                        json={"rating": 5, "comment": "Looks good"})
+    second = client.post(f"/api/reviews/{property_id}", headers=headers,
+                         json={"rating": 4, "comment": "Second review"})
+    assert first.status_code == 201
+    assert second.status_code == 409
+
+
+def test_duplicate_saves_do_not_create_multiple_rows(client, app):
+    from app.models import SavedProperty
+    token = _create_user(client, "saver@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
+    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
+    with app.app_context():
+        assert SavedProperty.query.filter_by(property_id=property_id).count() == 0
