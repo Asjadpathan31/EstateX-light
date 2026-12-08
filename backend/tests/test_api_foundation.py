@@ -158,3 +158,43 @@ def test_save_endpoint_toggles_saved_property(client, app):
     assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
     with app.app_context():
         assert SavedProperty.query.filter_by(property_id=property_id).count() == 0
+
+
+def test_database_rejects_duplicate_saved_property_pair(client, app):
+    from sqlalchemy.exc import IntegrityError
+    from app import db
+    from app.models import SavedProperty
+    token = _create_user(client, "unique-save@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
+
+    with app.app_context():
+        user_id = 1
+        db.session.add(SavedProperty(user_id=user_id, property_id=property_id))
+        try:
+            db.session.commit()
+            assert False, "The database should reject a duplicate save pair"
+        except IntegrityError:
+            db.session.rollback()
+
+
+def test_database_rejects_duplicate_review_pair(client, app):
+    from sqlalchemy.exc import IntegrityError
+    from app import db
+    from app.models import Review
+    token = _create_user(client, "unique-review@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post(f"/api/reviews/{property_id}", headers=headers,
+                       json={"rating": 5, "comment": "First review"}).status_code == 201
+
+    with app.app_context():
+        db.session.add(Review(user_id=1, property_id=property_id, rating=4, comment="Duplicate"))
+        try:
+            db.session.commit()
+            assert False, "The database should reject a duplicate review pair"
+        except IntegrityError:
+            db.session.rollback()
