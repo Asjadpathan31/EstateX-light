@@ -30,8 +30,9 @@ def _session_response(payload, access_token=None, refresh_token=None, status=200
         # credentialed API response lets a separate frontend origin keep them
         # in memory without exposing HttpOnly JWT cookies or widening cookie
         # scope to every subdomain of the hosting provider.
-        response_payload["csrf_access_token"] = get_csrf_token(access_token)
-        response_payload["csrf_refresh_token"] = get_csrf_token(refresh_token)
+        if current_app.config.get("JWT_COOKIE_CSRF_PROTECT", False):
+            response_payload["csrf_access_token"] = get_csrf_token(access_token)
+            response_payload["csrf_refresh_token"] = get_csrf_token(refresh_token)
 
         # Preserve bearer-token response compatibility only for isolated
         # legacy tests/clients explicitly configured to use Authorization.
