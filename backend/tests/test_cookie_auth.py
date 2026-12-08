@@ -55,6 +55,18 @@ def test_cookie_login_sets_httponly_session_and_csrf_protects_writes(cookie_clie
     assert refresh_cookie.http_only is True
     assert access_csrf.http_only is False
     assert refresh_csrf.http_only is False
+    assert payload["csrf_access_token"] == access_csrf.value
+    assert payload["csrf_refresh_token"] == refresh_csrf.value
+
+    # A cross-origin frontend cannot read API-host cookies. The credentialed
+    # bootstrap endpoint returns only CSRF values, never the HttpOnly JWTs.
+    bootstrap = cookie_client.get("/api/auth/csrf")
+    assert bootstrap.status_code == 200
+    assert bootstrap.headers["Cache-Control"] == "no-store"
+    assert bootstrap.get_json() == {
+        "csrf_access_token": access_csrf.value,
+        "csrf_refresh_token": refresh_csrf.value,
+    }
 
     me = cookie_client.get("/api/auth/me")
     assert me.status_code == 200
