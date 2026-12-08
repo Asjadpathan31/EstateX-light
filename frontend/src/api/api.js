@@ -55,9 +55,9 @@ API.interceptors.response.use(
           )
           return API(original)
         } catch {
-          if (window.location.pathname !== '/login') window.location.assign('/login')
+          if (shouldRedirect) window.location.assign('/login')
         }
-      } else if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+      } else if (shouldRedirect) {
         window.location.assign('/login')
       }
     }
