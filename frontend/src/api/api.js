@@ -51,7 +51,7 @@ API.interceptors.response.use(
 
     if (error.response?.status === 401 && original && !original._retry && !isAuthEndpoint) {
       original._retry = true
-      const refreshCsrf = readCookie('csrf_refresh_token')
+      const refreshCsrf = csrfRefreshToken
       if (refreshCsrf) {
         try {
           if (!refreshPromise) {
