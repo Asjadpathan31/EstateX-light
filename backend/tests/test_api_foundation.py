@@ -403,3 +403,23 @@ def test_profile_avatar_requires_safe_https_url(client):
     cleared = client.put("/api/users/profile", headers=headers, json={"avatar": None})
     assert cleared.status_code == 200
     assert cleared.get_json()["user"]["avatar"] is None
+
+
+
+def test_password_change_is_rate_limited(client):
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.77"
+    token = _create_user(client, "password-rate-limit@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for _ in range(5):
+        response = client.put("/api/users/change-password", headers=headers, json={
+            "old_password": "wrong-password",
+            "new_password": "newpassword456",
+        })
+        assert response.status_code == 401
+
+    limited = client.put("/api/users/change-password", headers=headers, json={
+        "old_password": "wrong-password",
+        "new_password": "newpassword456",
+    })
+    assert limited.status_code == 429
