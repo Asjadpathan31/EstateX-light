@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from urllib.parse import urlsplit
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from .models import User, RevokedToken
-from . import db, bcrypt
+from . import db, bcrypt, limiter
 
 user_bp = Blueprint("user", __name__)
 
@@ -47,6 +47,7 @@ def update_profile():
 
 
 @user_bp.route("/change-password", methods=["PUT"])
+@limiter.limit("5 per hour")
 @jwt_required()
 def change_password():
     user = User.query.get_or_404(int(get_jwt_identity()))
