@@ -292,3 +292,42 @@ def test_property_amenities_must_be_bounded_text(client):
     })
     assert response.status_code == 400
     assert "amenities" in response.get_json()["errors"]
+
+
+def test_password_change_revokes_current_access_token_and_allows_new_login(client):
+    signup = client.post("/api/auth/signup", json={
+        "username": "Password Change User",
+        "email": "password-change@example.com",
+        "password": "oldpassword123",
+    })
+    access_token = signup.get_json()["access_token"]
+    response = client.put("/api/users/change-password", headers={
+        "Authorization": f"Bearer {access_token}",
+    }, json={"old_password": "oldpassword123", "new_password": "newpassword456"})
+    assert response.status_code == 200
+
+    old_session = client.get("/api/auth/me", headers={
+        "Authorization": f"Bearer {access_token}",
+    })
+    assert old_session.status_code == 401
+
+    old_password_login = client.post("/api/auth/login", json={
+        "email": "password-change@example.com",
+        "password": "oldpassword123",
+    })
+    assert old_password_login.status_code == 401
+
+    new_password_login = client.post("/api/auth/login", json={
+        "email": "password-change@example.com",
+        "password": "newpassword456",
+    })
+    assert new_password_login.status_code == 200
+    assert new_password_login.get_json()["access_token"]
+
+
+def test_password_change_rejects_wrong_current_password(client):
+    token = _create_user(client, "wrong-current-password@example.com")
+    response = client.put("/api/users/change-password", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={"old_password": "incorrect-password", "new_password": "newpassword456"})
+    assert response.status_code == 401
