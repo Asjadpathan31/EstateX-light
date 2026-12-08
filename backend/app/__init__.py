@@ -25,6 +25,10 @@ limiter = Limiter(
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.config.setdefault(
+        "FRONTEND_DIST",
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")),
+    )
     if test_config:
         app.config.update(test_config)
 
