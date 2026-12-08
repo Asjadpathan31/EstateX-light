@@ -139,8 +139,12 @@ def signup():
                 is_verified=False)
     db.session.add(user)
     try:
-        db.session.flush()
-        _send_action_token(user, "email_verification")
+        if current_app.config.get("AUTH_EMAIL_VERIFICATION_REQUIRED", True):
+            db.session.flush()
+            _send_action_token(user, "email_verification")
+        else:
+            # Explicit test/legacy compatibility mode; production defaults to verification.
+            db.session.commit()
     except IntegrityError:
         db.session.rollback()
         return jsonify({"message": "Email already registered"}), 409
@@ -148,6 +152,14 @@ def signup():
         db.session.rollback()
         current_app.logger.exception("Signup email delivery failed")
         return jsonify({"message": "Account email could not be sent. Please try again later."}), 503
+
+    if not current_app.config.get("AUTH_EMAIL_VERIFICATION_REQUIRED", True):
+        return _session_response(
+            {"message": "Account created successfully", "user": user.to_dict()},
+            create_access_token(identity=str(user.id)),
+            create_refresh_token(identity=str(user.id)),
+            201,
+        )
 
     return jsonify({
         "message": "Account created. Check your email to verify your address before signing in.",
@@ -168,7 +180,7 @@ def login():
     user = User.query.filter_by(email=email).first()
     if not user or not verify_password_hash(bcrypt, user.password, password):
         return jsonify({"message": "Invalid credentials"}), 401
-    if not user.is_verified:
+    if current_app.config.get("AUTH_EMAIL_VERIFICATION_REQUIRED", True) and not user.is_verified:
         return jsonify({"message": "Please verify your email before signing in."}), 403
     return _session_response(
         {"message": "Login successful", "user": user.to_dict()},
