@@ -174,3 +174,11 @@ class Inquiry(db.Model):
             "seller": {"id": self.seller.id, "username": self.seller.username},
             "property": {"id": self.property_listing.id, "title": self.property_listing.title},
         }
+
+class RevokedToken(db.Model):
+    __tablename__ = "revoked_tokens"
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(36), nullable=False, unique=True, index=True)
+    token_type = db.Column(db.String(10), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    revoked_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
