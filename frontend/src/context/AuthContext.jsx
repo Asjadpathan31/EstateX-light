@@ -31,9 +31,8 @@ export function AuthProvider({ children }) {
   }
 
   const register = async (username, email, password) => {
+    // Signup now creates an unverified account and deliberately does not start a session.
     const res = await API.post('/auth/signup', { username, email, password })
-    setCsrfTokens(res.data)
-    setUser(res.data.user)
     return res.data
   }
 
