@@ -423,3 +423,21 @@ def test_password_change_is_rate_limited(client):
         "new_password": "newpassword456",
     })
     assert limited.status_code == 429
+
+
+
+def test_profile_updates_are_rate_limited(client):
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.78"
+    token = _create_user(client, "profile-rate-limit@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for attempt in range(10):
+        response = client.put("/api/users/profile", headers=headers, json={
+            "bio": f"Profile update {attempt}",
+        })
+        assert response.status_code == 200
+
+    limited = client.put("/api/users/profile", headers=headers, json={
+        "bio": "This request should be rate limited",
+    })
+    assert limited.status_code == 429
