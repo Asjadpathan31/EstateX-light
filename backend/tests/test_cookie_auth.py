@@ -14,6 +14,7 @@ def cookie_client():
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "JWT_TOKEN_LOCATION": ["cookies"],
         "JWT_COOKIE_CSRF_PROTECT": True,
+        "AUTH_EMAIL_VERIFICATION_REQUIRED": False,
         "JWT_COOKIE_SECURE": False,
         "JWT_COOKIE_SAMESITE": "Lax",
         "JWT_ACCESS_COOKIE_PATH": "/api/",
