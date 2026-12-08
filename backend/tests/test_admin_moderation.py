@@ -1,0 +1,92 @@
+def _create_user(client, email):
+    response = client.post("/api/auth/signup", json={
+        "username": "Test User",
+        "email": email,
+        "password": "strong-pass-123",
+    })
+    assert response.status_code == 201
+    return response.get_json()
+
+
+def _create_listing(client, token):
+    response = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Family apartment",
+        "description": "A comfortable apartment near public transport.",
+        "price": 7500000,
+        "location": "Kothrud",
+        "city": "Pune",
+        "property_type": "Apartment",
+        "listing_type": "sell",
+    })
+    assert response.status_code == 201
+    return response.get_json()["property"]["id"]
+
+
+def test_user_can_report_listing_once(client):
+    owner = _create_user(client, "owner@example.com")
+    buyer = _create_user(client, "buyer@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+    headers = {"Authorization": f"Bearer {buyer['access_token']}"}
+
+    report = client.post(f"/api/reports/properties/{listing_id}", headers=headers, json={
+        "reason": "incorrect_information",
+        "details": "The advertised area does not match the description.",
+    })
+    assert report.status_code == 201
+    assert report.get_json()["report"]["status"] == "open"
+
+    duplicate = client.post(f"/api/reports/properties/{listing_id}", headers=headers, json={
+        "reason": "spam",
+    })
+    assert duplicate.status_code == 409
+
+
+def test_admin_can_review_reports_and_moderate_listing(client, app):
+    owner = _create_user(client, "owner2@example.com")
+    buyer = _create_user(client, "buyer2@example.com")
+    admin = _create_user(client, "admin@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+    buyer_headers = {"Authorization": f"Bearer {buyer['access_token']}"}
+    admin_headers = {"Authorization": f"Bearer {admin['access_token']}"}
+
+    report = client.post(f"/api/reports/properties/{listing_id}", headers=buyer_headers, json={
+        "reason": "fraud",
+    })
+    report_id = report.get_json()["report"]["id"]
+
+    denied = client.get("/api/admin/reports", headers=buyer_headers)
+    assert denied.status_code == 403
+
+    from app import db
+    from app.models import User, Property
+    with app.app_context():
+        user = User.query.filter_by(email="admin@example.com").first()
+        user.role = "admin"
+        db.session.commit()
+
+    reports = client.get("/api/admin/reports", headers=admin_headers)
+    assert reports.status_code == 200
+    assert reports.get_json()["total"] == 1
+
+    reviewed = client.patch(f"/api/admin/reports/{report_id}", headers=admin_headers, json={
+        "status": "reviewed",
+    })
+    assert reviewed.status_code == 200
+    assert reviewed.get_json()["report"]["status"] == "reviewed"
+
+    moderated = client.patch(f"/api/admin/properties/{listing_id}/moderation",
+        headers=admin_headers, json={"is_available": False, "is_verified": False})
+    assert moderated.status_code == 200
+    assert moderated.get_json()["property"]["is_available"] is False
+    assert moderated.get_json()["property"]["is_verified"] is False
+
+
+def test_listing_owner_cannot_report_own_property(client):
+    owner = _create_user(client, "owner3@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+    response = client.post(f"/api/reports/properties/{listing_id}", headers={
+        "Authorization": f"Bearer {owner['access_token']}",
+    }, json={"reason": "spam"})
+    assert response.status_code == 403
