@@ -595,3 +595,37 @@ def test_property_numeric_fields_reject_fractional_boolean_and_infinite_values(c
         )
         assert response.status_code == 400
         assert invalid_field in response.get_json()["errors"]
+
+
+def test_property_rejects_boolean_price_and_area(client):
+    token = _create_user(client, "boolean-numeric@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "Boolean numeric home",
+        "description": "A property used to validate numeric booleans.",
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+    for field in ("price", "area_sqft"):
+        response = client.post(
+            "/api/properties/add",
+            headers=headers,
+            json={**base, "price": 3200000, field: True},
+        )
+        assert response.status_code == 400
+        assert field in response.get_json()["errors"]
+
+
+def test_property_update_normalizes_empty_optional_numeric_fields(client):
+    token = _create_user(client, "clear-numeric@example.com")
+    property_id = _create_property(client, token).get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    response = client.put(
+        f"/api/properties/update/{property_id}",
+        headers=headers,
+        json={"bedrooms": "", "area_sqft": ""},
+    )
+    assert response.status_code == 200
+    assert response.get_json()["property"]["bedrooms"] is None
+    assert response.get_json()["property"]["area_sqft"] is None
