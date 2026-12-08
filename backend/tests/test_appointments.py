@@ -150,3 +150,39 @@ def test_seller_cannot_accept_visits_within_30_minute_conflict_window(client):
         "Authorization": f"Bearer {seller}",
     }, json={"action": "accept"})
     assert conflicting_accept.status_code == 409
+
+
+def test_buyer_cannot_accept_proposal_after_another_visit_takes_that_slot(client):
+    seller = _register(client, "visit-stale-slot-seller@example.com")
+    first_buyer = _register(client, "visit-stale-slot-first@example.com")
+    second_buyer = _register(client, "visit-stale-slot-second@example.com")
+    first_property = _listing(client, seller)
+    second_property = _listing(client, seller)
+    proposed_time = _future_time(4)
+
+    first_request = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {first_buyer}",
+    }, json={"property_id": first_property, "scheduled_at": _future_time(2)})
+    assert first_request.status_code == 201
+    first_id = first_request.get_json()["appointment"]["id"]
+
+    proposal = client.patch(f"/api/appointments/{first_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "propose_reschedule", "proposed_at": proposed_time})
+    assert proposal.status_code == 200
+
+    second_request = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {second_buyer}",
+    }, json={"property_id": second_property, "scheduled_at": proposed_time})
+    assert second_request.status_code == 201
+    second_id = second_request.get_json()["appointment"]["id"]
+
+    accepted = client.patch(f"/api/appointments/{second_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "accept"})
+    assert accepted.status_code == 200
+
+    stale_acceptance = client.patch(f"/api/appointments/{first_id}", headers={
+        "Authorization": f"Bearer {first_buyer}",
+    }, json={"action": "accept_proposal"})
+    assert stale_acceptance.status_code == 409
