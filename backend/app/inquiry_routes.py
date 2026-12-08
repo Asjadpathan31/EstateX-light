@@ -1,12 +1,13 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from . import db
+from . import db, limiter
 from .models import Inquiry, Property
 
 inquiry_bp = Blueprint("inquiry", __name__)
 
 
 @inquiry_bp.route("/", methods=["POST"])
+@limiter.limit("5 per minute")
 @jwt_required()
 def create_inquiry():
     data = request.get_json(silent=True)
