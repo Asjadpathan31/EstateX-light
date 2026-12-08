@@ -8,15 +8,23 @@ export default function VerifyEmail() {
   const [params] = useSearchParams()
   const token = params.get('token')
   const [status, setStatus] = useState(token ? 'loading' : 'idle')
-  const verificationStarted = useRef(false)
+  const verificationRequest = useRef(null)
   const [email, setEmail] = useState('')
   const [sending, setSending] = useState(false)
 
   useEffect(() => {
-    if (!token || verificationStarted.current) return
-    verificationStarted.current = true
+    if (!token) return
     let active = true
-    API.post('/auth/verify-email', { token })
+    // React StrictMode replays effects in development. Share the same request
+    // promise across the replay so the single-use token is not consumed twice
+    // and the second effect can still update the UI.
+    if (!verificationRequest.current || verificationRequest.current.token !== token) {
+      verificationRequest.current = {
+        token,
+        promise: API.post('/auth/verify-email', { token }),
+      }
+    }
+    verificationRequest.current.promise
       .then(() => { if (active) setStatus('success') })
       .catch(error => { if (active) setStatus(error.response?.data?.message || 'invalid') })
     return () => { active = false }
