@@ -13,7 +13,7 @@ def app():
         "TESTING": True,
         "SECRET_KEY": "test-secret",
         "JWT_SECRET_KEY": "test-jwt-secret",
-        "SQLALCHEMY_DATABASE_URI": "sqlite://",
+        "SQLALCHEMY_DATABASE_URI": os.getenv("TEST_DATABASE_URL", "sqlite://"),
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
     })
     with app.app_context():
