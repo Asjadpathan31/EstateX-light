@@ -441,3 +441,41 @@ def test_profile_updates_are_rate_limited(client):
         "bio": "This request should be rate limited",
     })
     assert limited.status_code == 429
+
+
+
+def test_login_is_rate_limited(client):
+    _create_user(client, "login-rate-limit@example.com")
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.79"
+
+    for _ in range(5):
+        response = client.post("/api/auth/login", json={
+            "email": "login-rate-limit@example.com",
+            "password": "incorrect-password",
+        })
+        assert response.status_code == 401
+
+    limited = client.post("/api/auth/login", json={
+        "email": "login-rate-limit@example.com",
+        "password": "incorrect-password",
+    })
+    assert limited.status_code == 429
+
+
+def test_signup_is_rate_limited(client):
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.80"
+
+    for attempt in range(5):
+        response = client.post("/api/auth/signup", json={
+            "username": f"Rate Limit User {attempt}",
+            "email": f"signup-limit-{attempt}@example.com",
+            "password": "strongpassword123",
+        })
+        assert response.status_code == 201
+
+    limited = client.post("/api/auth/signup", json={
+        "username": "Blocked Signup",
+        "email": "signup-limit-blocked@example.com",
+        "password": "strongpassword123",
+    })
+    assert limited.status_code == 429
