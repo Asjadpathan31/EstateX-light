@@ -19,6 +19,7 @@ def app():
         # Dedicated cookie-session tests below verify the production default.
         "JWT_TOKEN_LOCATION": ["headers"],
         "JWT_COOKIE_CSRF_PROTECT": False,
+        "AUTH_EMAIL_VERIFICATION_REQUIRED": False,
     })
     with app.app_context():
         db.create_all()
