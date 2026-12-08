@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify, current_app
+from . import db
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
@@ -168,4 +169,4 @@ def csrf_bootstrap():
 @auth.route("/me", methods=["GET"])
 @jwt_required()
 def get_me():
-    return jsonify(User.query.get_or_404(int(get_jwt_identity())).to_dict())
+    return jsonify(db.get_or_404(User, int(get_jwt_identity())).to_dict())
