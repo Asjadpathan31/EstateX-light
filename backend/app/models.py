@@ -135,10 +135,6 @@ class Review(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False)
-    buyer = db.relationship("User", foreign_keys=[buyer_id])
-    seller = db.relationship("User", foreign_keys=[seller_id])
-    property_listing = db.relationship("Property", foreign_keys=[property_id])
-
     def to_dict(self):
         return {
             "id": self.id,
@@ -161,8 +157,11 @@ class Inquiry(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     buyer_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
-    seller_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    seller_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False, index=True)
+    buyer = db.relationship("User", foreign_keys=[buyer_id])
+    seller = db.relationship("User", foreign_keys=[seller_id])
+    property_listing = db.relationship("Property", foreign_keys=[property_id])
 
     def to_dict(self):
         return {
