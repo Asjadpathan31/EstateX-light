@@ -92,7 +92,8 @@ From `backend/` run:
 
 ```bash
 python -m compileall -q app run.py migrations
-pytest -q tests
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/estatex_test pytest -q tests
+TEST_DATABASE_URL=sqlite:// pytest -q tests
 ```
 
 The health endpoint `/api/health` checks database connectivity and returns HTTP 503 if the database cannot be reached. It does not expose connection strings or exception details.
@@ -136,12 +137,12 @@ Admin actions are written to `moderation_audit_logs` by migration `0006_moderati
 
 ## Property visit appointments
 
-Apply migration `0007_property_appointments` before using visit scheduling.
+Apply migrations through `0008_appointment_schedule_lock` before using visit scheduling.
 
 - `POST /api/appointments/` (JWT): buyer requests a visit with `property_id`, timezone-aware ISO-8601 `scheduled_at`, and optional note (up to 1,000 characters). Requests must be in the next 60 days. The owner cannot book their own listing; creation is limited to 5 requests per minute per IP.
 - `GET /api/appointments/sent` and `GET /api/appointments/inbox` (JWT): buyer's requests and seller's received requests.
 - `PATCH /api/appointments/<id>` (JWT): seller may `accept`, `reject`, or `propose_reschedule` with a timezone-aware future `proposed_at`. Buyer may `accept_proposal` or `cancel` their own request.
-- Accepted visits for the same seller cannot be scheduled within 30 minutes of each other. A reschedule proposal is not final until the buyer accepts it.
+- Accepted visits for the same seller cannot be scheduled within 30 minutes of each other. A reschedule proposal is not final until the buyer accepts it. Acceptance first performs an atomic update on the seller schedule-lock row, then checks conflicts and commits the accepted visit in the same transaction. PostgreSQL row locking serializes simultaneous acceptance requests for the same seller under the default READ COMMITTED isolation level. The CI suite includes a concurrent PostgreSQL acceptance test; SQLite remains for local development and compatibility checks, not production concurrency guarantees.
 
 The property detail page includes a visit request form. The user dashboard includes received/sent visit management. Email, SMS, calendar integration, and automated reminders are not implemented; both parties must check the dashboard for updates.
 
