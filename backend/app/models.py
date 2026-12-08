@@ -159,9 +159,9 @@ class Inquiry(db.Model):
     status = db.Column(db.String(20), nullable=False, default="new")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    buyer_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    buyer_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     seller_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False, index=True)
 
     def to_dict(self):
         return {
