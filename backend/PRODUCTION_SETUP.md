@@ -113,6 +113,14 @@ The API applies request limits to high-risk write/authentication endpoints:
 Flask-Limiter returns HTTP 429 when a limit is exceeded and includes standard rate-limit headers. By default, the limiter uses in-memory storage, which is suitable only as a basic single-process safeguard: counters are reset on restart and are not shared across multiple instances. For multi-instance production, configure `RATELIMIT_STORAGE_URI` to a managed Redis-compatible store. Do not treat in-memory limits as a complete anti-abuse system.
 
 
+## Browser authentication and CSRF protection
+
+Browser authentication uses JWTs in HttpOnly cookies; the access and refresh tokens are not returned in production JSON and are not stored in localStorage. The frontend reads only the non-HttpOnly CSRF double-submit cookies and sends their values in the `X-CSRF-TOKEN` header for state-changing requests. Refresh and logout use the refresh CSRF value. The API requires credentialed CORS with exact origins; do not use wildcard origins with credentials.
+
+The Render Blueprint uses separate frontend and API subdomains under `onrender.com`. They are cross-origin but same-site when both use HTTPS, so the configured `SameSite=Lax` cookies can be sent with credentialed requests. Keep `FRONTEND_ORIGINS` limited to the exact deployed frontend origin(s), and keep `JWT_COOKIE_SECURE=true` in production. For local HTTP development, the configuration defaults cookie Secure to false; never carry that setting into a public deployment.
+
+Cookie-session regression tests run with CSRF enabled in `backend/tests/test_cookie_auth.py`. The rest of the API regression suite retains an explicit header-token test configuration; that compatibility mode is not the production browser configuration.
+
 ## Refresh-token security
 
 Refresh tokens are single-use: a successful refresh revokes the presented token and returns a replacement refresh token alongside the new access token. The logout endpoint accepts the refresh token and revokes it server-side. Revoked token identifiers are stored in the `revoked_tokens` table, created by migration `0004_revoked_tokens`.
