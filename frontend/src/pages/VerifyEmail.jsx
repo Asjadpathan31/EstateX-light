@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { CheckCircle2, MailCheck } from 'lucide-react'
@@ -8,11 +8,13 @@ export default function VerifyEmail() {
   const [params] = useSearchParams()
   const token = params.get('token')
   const [status, setStatus] = useState(token ? 'loading' : 'idle')
+  const verificationStarted = useRef(false)
   const [email, setEmail] = useState('')
   const [sending, setSending] = useState(false)
 
   useEffect(() => {
-    if (!token) return
+    if (!token || verificationStarted.current) return
+    verificationStarted.current = true
     let active = true
     API.post('/auth/verify-email', { token })
       .then(() => { if (active) setStatus('success') })
