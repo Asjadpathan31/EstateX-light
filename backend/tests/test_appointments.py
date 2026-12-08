@@ -74,7 +74,7 @@ def test_appointment_rejects_unauthorized_and_self_booking(client):
     forbidden = client.patch(f"/api/appointments/{appointment_id}", headers={
         "Authorization": f"Bearer {seller}",
     }, json={"action": "cancel"})
-    assert forbidden.status_code == 400
+    assert forbidden.status_code == 403
 
     other = _register(client, "visit-other@example.com")
     forbidden = client.patch(f"/api/appointments/{appointment_id}", headers={
