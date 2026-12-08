@@ -5,26 +5,46 @@ from . import db, bcrypt
 
 user_bp = Blueprint("user", __name__)
 
+
 @user_bp.route("/profile", methods=["PUT"])
 @jwt_required()
 def update_profile():
     user = User.query.get_or_404(int(get_jwt_identity()))
-    d = request.get_json()
-    for f in ["username","phone","bio","avatar"]:
-        if f in d: setattr(user, f, d[f])
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"message": "A JSON object is required"}), 400
+    for field in ("username", "phone", "bio", "avatar"):
+        if field in data and not isinstance(data[field], (str, type(None))):
+            return jsonify({"message": f"{field} must be text"}), 400
+    limits = {"username": 100, "phone": 20, "bio": 1000, "avatar": 255}
+    for field, limit in limits.items():
+        if field in data and data[field] is not None and len(data[field]) > limit:
+            return jsonify({"message": f"{field} exceeds {limit} characters"}), 400
+    if "username" in data and not (data["username"] or "").strip():
+        return jsonify({"message": "Name cannot be empty"}), 400
+    for field in ("username", "phone", "bio", "avatar"):
+        if field in data:
+            value = data[field]
+            setattr(user, field, value.strip() if isinstance(value, str) else value)
     db.session.commit()
-    return jsonify({"message":"Profile updated","user":user.to_dict()})
+    return jsonify({"message": "Profile updated", "user": user.to_dict()})
+
 
 @user_bp.route("/change-password", methods=["PUT"])
 @jwt_required()
 def change_password():
     user = User.query.get_or_404(int(get_jwt_identity()))
-    d = request.get_json()
-    if not bcrypt.check_password_hash(user.password, d.get("old_password","")):
-        return jsonify({"message":"Current password is incorrect"}), 401
-    new_pw = d.get("new_password","")
-    if len(new_pw) < 6:
-        return jsonify({"message":"Password too short"}), 400
-    user.password = bcrypt.generate_password_hash(new_pw).decode("utf-8")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"message": "A JSON object is required"}), 400
+    old_password = data.get("old_password", "")
+    new_password = data.get("new_password", "")
+    if not isinstance(old_password, str) or not isinstance(new_password, str):
+        return jsonify({"message": "Passwords must be text"}), 400
+    if not bcrypt.check_password_hash(user.password, old_password):
+        return jsonify({"message": "Current password is incorrect"}), 401
+    if len(new_password) < 8 or len(new_password) > 128:
+        return jsonify({"message": "Password must be 8-128 characters"}), 400
+    user.password = bcrypt.generate_password_hash(new_password).decode("utf-8")
     db.session.commit()
-    return jsonify({"message":"Password updated"})
+    return jsonify({"message": "Password updated"})
