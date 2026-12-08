@@ -64,6 +64,18 @@ HAVING COUNT(*) > 1;
 
 If either query returns rows, resolve duplicates according to a reviewed data-retention rule before retrying the migration. The migration deliberately stops rather than deleting records automatically.
 
+
+## Buyer and seller inquiry API
+
+All inquiry routes require a valid access token:
+
+- `POST /api/inquiries/`: buyer sends a 10–2,000 character message for an available property.
+- `GET /api/inquiries/sent`: buyer views their sent inquiries.
+- `GET /api/inquiries/inbox`: seller views inquiries for their own listings.
+- `PATCH /api/inquiries/<id>/status`: only the listing owner may mark an inquiry `contacted` or `closed`.
+
+Public property payloads and inquiry records do not expose email addresses or phone numbers. The current inquiry workflow is an in-app lead/message record; email/push notifications and real-time chat are not implemented yet.
+
 ## Deployment order
 
 1. Provision persistent PostgreSQL and configure secrets plus exact frontend origins.
