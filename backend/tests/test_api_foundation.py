@@ -377,3 +377,29 @@ def test_logout_revokes_refresh_token(client):
         "Authorization": f"Bearer {refresh_token}",
     })
     assert replay.status_code == 401
+
+
+
+def test_profile_avatar_requires_safe_https_url(client):
+    token = _create_user(client, "avatar-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for invalid_avatar in (
+        "http://images.example.com/avatar.jpg",
+        "javascript:alert(1)",
+        "https:///missing-host.jpg",
+        "https://user:pass@images.example.com/avatar.jpg",
+    ):
+        response = client.put("/api/users/profile", headers=headers,
+                              json={"avatar": invalid_avatar})
+        assert response.status_code == 400
+
+    valid = client.put("/api/users/profile", headers=headers, json={
+        "avatar": "https://images.example.com/avatar.jpg",
+    })
+    assert valid.status_code == 200
+    assert valid.get_json()["user"]["avatar"] == "https://images.example.com/avatar.jpg"
+
+    cleared = client.put("/api/users/profile", headers=headers, json={"avatar": None})
+    assert cleared.status_code == 200
+    assert cleared.get_json()["user"]["avatar"] is None
