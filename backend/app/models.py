@@ -17,6 +17,8 @@ class User(db.Model):
     role = db.Column(db.String(20), default="user")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_verified = db.Column(db.Boolean, default=False)
+    # Atomically incremented to serialize accepted-visit decisions per seller.
+    appointment_lock_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     properties = db.relationship("Property", backref="owner", lazy=True, cascade="all, delete-orphan")
     saves = db.relationship("SavedProperty", backref="user", lazy=True, cascade="all, delete-orphan")
     reviews = db.relationship("Review", backref="author", lazy=True, cascade="all, delete-orphan")
