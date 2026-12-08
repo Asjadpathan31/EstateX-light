@@ -49,6 +49,7 @@ def create_app(test_config=None):
     from .property_routes import property_bp
     from .user_routes import user_bp
     from .review_routes import review_bp
+    from .inquiry_routes import inquiry_bp
     from .routes import main
 
     app.register_blueprint(main)
@@ -56,4 +57,5 @@ def create_app(test_config=None):
     app.register_blueprint(property_bp, url_prefix="/api/properties")
     app.register_blueprint(user_bp, url_prefix="/api/users")
     app.register_blueprint(review_bp, url_prefix="/api/reviews")
+    app.register_blueprint(inquiry_bp, url_prefix="/api/inquiries")
     return app
