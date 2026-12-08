@@ -47,15 +47,8 @@ def change_password():
         return jsonify({"message": "Password must be 8-128 characters"}), 400
     user.password = bcrypt.generate_password_hash(new_password).decode("utf-8")
 
-    # Revoke every outstanding refresh token for this account and the current
-    # access token so a password change ends active sessions immediately.
-    revoked_refresh_tokens = RevokedToken.query.filter_by(
-        user_id=user.id, token_type="refresh"
-    ).all()
-    for token in revoked_refresh_tokens:
-        # Already-revoked tokens are retained as an audit/security record.
-        pass
-
+    # Revoke the access token used for this password change. The client then
+    # logs out, which revokes its current refresh token through /auth/logout.
     claims = get_jwt()
     db.session.add(RevokedToken(
         jti=claims["jti"], token_type=claims.get("type", "access"), user_id=user.id
