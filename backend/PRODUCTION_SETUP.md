@@ -145,6 +145,16 @@ Migration `0010_account_action_tokens` creates hashed, expiring, single-use acco
 The frontend must provide routes at `/verify-email` and `/reset-password` that read the `token` query parameter and submit it to the matching API endpoint. Do not put raw action tokens in analytics, logs, or client-side persistent storage.
 
 
+## Account-action token maintenance
+
+Expired email-verification and password-reset tokens can be removed with the Flask CLI command:
+
+```bash
+flask --app run:app cleanup-account-action-tokens
+```
+
+The command deletes all expired action tokens and used tokens older than seven days. It does not expose a public HTTP endpoint. Schedule it once daily using the hosting platform's cron/job facility after deployment, and monitor the job's exit status. The command is safe to rerun; it reports how many rows it deleted.
+
 ## Refresh-token security
 
 Refresh tokens are single-use: a successful refresh revokes the presented token and returns a replacement refresh token alongside the new access token. The logout endpoint accepts the refresh token and revokes it server-side. Revoked token identifiers are stored in the `revoked_tokens` table, created by migration `0004_revoked_tokens`. Migration `0009_auth_token_version` adds an account-wide token version to users; changing a password increments it, invalidating all previously issued access and refresh tokens across devices. Tokens issued before this migration are treated as version 0, so the first password change after upgrade also invalidates those sessions.

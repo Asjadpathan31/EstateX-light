@@ -1,11 +1,34 @@
+import pytest
 from datetime import datetime, timedelta
 
-from app import db
+from app import create_app, db
 from app.models import AccountActionToken, User
 
 
-def test_cleanup_command_removes_expired_and_old_used_tokens(verification_client):
-    client, outbox, app = verification_client
+@pytest.fixture()
+def cleanup_client(monkeypatch):
+    monkeypatch.setattr("app.auth.send_account_action_email", lambda *args, **kwargs: None)
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "cleanup-test-secret",
+        "JWT_SECRET_KEY": "cleanup-test-jwt-secret",
+        "SQLALCHEMY_DATABASE_URI": "sqlite://",
+        "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+        "JWT_TOKEN_LOCATION": ["headers"],
+        "JWT_COOKIE_CSRF_PROTECT": False,
+        "AUTH_EMAIL_VERIFICATION_REQUIRED": True,
+        "FRONTEND_BASE_URL": "https://estatex.example.test",
+    })
+    with app.app_context():
+        db.create_all()
+    yield app.test_client(), app
+    with app.app_context():
+        db.session.remove()
+        db.drop_all()
+
+
+def test_cleanup_command_removes_expired_and_old_used_tokens(cleanup_client):
+    client, app = cleanup_client
     assert client.post("/api/auth/signup", json={
         "username": "Cleanup User",
         "email": "cleanup@example.com",
@@ -15,11 +38,9 @@ def test_cleanup_command_removes_expired_and_old_used_tokens(verification_client
     now = datetime.utcnow()
     with app.app_context():
         user = User.query.filter_by(email="cleanup@example.com").one()
+        signup_token = AccountActionToken.query.one()
+        signup_token.expires_at = now - timedelta(minutes=1)
         db.session.add_all([
-            AccountActionToken(
-                user_id=user.id, token_hash="a" * 64, purpose="email_verification",
-                expires_at=now - timedelta(minutes=1),
-            ),
             AccountActionToken(
                 user_id=user.id, token_hash="b" * 64, purpose="email_verification",
                 expires_at=now + timedelta(days=1), used_at=now - timedelta(days=8),
