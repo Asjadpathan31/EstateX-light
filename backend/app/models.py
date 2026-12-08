@@ -277,3 +277,24 @@ class PropertyAppointment(db.Model):
             "seller": {"id": self.seller.id, "username": self.seller.username},
             "property": {"id": self.property_listing.id, "title": self.property_listing.title, "city": self.property_listing.city},
         }
+
+
+class AccountActionToken(db.Model):
+    """Hashed, expiring, single-use token for email verification and password reset."""
+    __tablename__ = "account_action_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_account_action_token_hash"),
+        db.Index("ix_account_action_tokens_user_purpose", "user_id", "purpose"),
+        db.Index("ix_account_action_tokens_expires_at", "expires_at"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    token_hash = db.Column(db.String(64), nullable=False)
+    purpose = db.Column(db.String(32), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    user = db.relationship("User", foreign_keys=[user_id])
