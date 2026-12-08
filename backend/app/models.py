@@ -147,3 +147,27 @@ class Review(db.Model):
                 "avatar": self.author.avatar,
             },
         }
+
+
+class Inquiry(db.Model):
+    __tablename__ = "inquiries"
+    id = db.Column(db.Integer, primary_key=True)
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="new")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    buyer_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    seller_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "message": self.message,
+            "status": self.status,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
+            "buyer": {"id": self.buyer.id, "username": self.buyer.username},
+            "seller": {"id": self.seller.id, "username": self.seller.username},
+            "property": {"id": self.property.id, "title": self.property.title},
+        }
