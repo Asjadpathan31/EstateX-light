@@ -40,8 +40,8 @@ def _has_seller_conflict(seller_id, when, exclude_id=None):
 def _lock_seller_schedule(seller_id):
     """Acquire a per-seller write lock before checking/accepting a visit.
 
-    The atomic UPDATE obtains a row lock in PostgreSQL (the production database)
-    and serializes writers in SQLite test/development databases.
+    The atomic UPDATE obtains a row lock in PostgreSQL. SQLite remains a
+    development/test option and is not used to claim production concurrency safety.
     """
     updated = db.session.query(User).filter(
         User.id == seller_id
