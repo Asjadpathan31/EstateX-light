@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Heart, Eye, Plus, Trash2, LogOut, LayoutDashboard, ChevronRight, AlertTriangle, Check, User, Phone, Mail, Lock } from 'lucide-react'
+import { Building2, Heart, Eye, Plus, Trash2, LogOut, LayoutDashboard, ChevronRight, AlertTriangle, Check, User, Phone, Mail, Lock, MessageSquare } from 'lucide-react'
 import API from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { fmtPrice, fmtDate } from '../utils/format'
 import toast from 'react-hot-toast'
 
-const TABS = [{ key:'overview',label:'Overview' },{ key:'listings',label:'My Listings' },{ key:'saved',label:'Saved' },{ key:'profile',label:'Profile' }]
+const TABS = [{ key:'overview',label:'Overview' },{ key:'listings',label:'My Listings' },{ key:'saved',label:'Saved' },{ key:'inquiries',label:'Inquiries' },{ key:'profile',label:'Profile' }]
 
 export default function Dashboard() {
   const { user, logout, updateUser } = useAuth()
@@ -15,6 +15,11 @@ export default function Dashboard() {
   const [tab, setTab]       = useState('overview')
   const [listings, setListings] = useState([])
   const [saved, setSaved]   = useState([])
+  const [inbox, setInbox] = useState([])
+  const [sentInquiries, setSentInquiries] = useState([])
+  const [inquiryMode, setInquiryMode] = useState('received')
+  const [loadI, setLoadI] = useState(false)
+  const [inquiriesLoaded, setInquiriesLoaded] = useState(false)
   const [loadL, setLoadL]   = useState(false)
   const [loadS, setLoadS]   = useState(false)
   const [delId, setDelId]   = useState(null)
@@ -32,6 +37,13 @@ export default function Dashboard() {
       setLoadS(true)
       API.get('/properties/saved').then(r=>setSaved(r.data)).catch(()=>{}).finally(()=>setLoadS(false))
     }
+    if (tab==='inquiries' && !inquiriesLoaded) {
+      setLoadI(true)
+      Promise.all([API.get('/inquiries/inbox'), API.get('/inquiries/sent')])
+        .then(([received, sent]) => { setInbox(received.data); setSentInquiries(sent.data); setInquiriesLoaded(true) })
+        .catch(() => toast.error('Could not load inquiries'))
+        .finally(() => setLoadI(false))
+    }
   }, [tab])
 
   const doDelete = async id => {
@@ -46,9 +58,19 @@ export default function Dashboard() {
     catch { toast.error('Failed') } finally { setPLoad(false) }
   }
 
+  const updateInquiryStatus = async (id, status) => {
+    try {
+      const res = await API.patch(`/inquiries/${id}/status`, { status })
+      setInbox(items => items.map(item => item.id === id ? res.data.inquiry : item))
+      toast.success('Inquiry updated')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not update inquiry')
+    }
+  }
+
   const changePw = async () => {
     if (pw.new_password!==pw.confirm) { toast.error("Passwords don't match"); return }
-    if (pw.new_password.length<6) { toast.error('Too short'); return }
+    if (pw.new_password.length<8) { toast.error('Password must be at least 8 characters'); return }
     setPwLoad(true)
     try { await API.put('/users/change-password',{ old_password:pw.old_password, new_password:pw.new_password }); toast.success('Password updated!'); setPw({ old_password:'', new_password:'', confirm:'' }) }
     catch(ex) { toast.error(ex.response?.data?.message||'Failed') } finally { setPwLoad(false) }
@@ -129,6 +151,7 @@ export default function Dashboard() {
                 { label:'Add Listing',   Icon:Plus,          action:()=>navigate('/add-property'), color:'#f5c842' },
                 { label:'My Listings',   Icon:Building2,     action:()=>setTab('listings'),         color:'#a78bfa' },
                 { label:'Saved',         Icon:Heart,         action:()=>setTab('saved'),            color:'#f43f5e' },
+                { label:'Inquiries',    Icon:MessageSquare, action:()=>setTab('inquiries'),       color:'#0ea5e9' },
                 { label:'Sign Out',      Icon:LogOut,        action:()=>{ logout(); navigate('/') }, color:'#f43f5e', danger:true },
               ].map(item => (
                 <motion.button key={item.label} whileHover={{ scale:1.02 }} whileTap={{ scale:0.97 }} onClick={item.action}
@@ -222,6 +245,53 @@ export default function Dashboard() {
                       <button style={{ padding:'6px 12px', borderRadius:10, background:'rgba(255,255,255,0.04)', border:'1px solid #1e1e2c', cursor:'pointer', color:'#4a5568', fontSize:'0.78rem' }}>View</button>
                     </Link>
                   </motion.div>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+
+        {/* INQUIRIES */}
+        {tab==='inquiries' && (
+          <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}>
+            <div style={{ display:'flex', gap:8, marginBottom:20 }}>
+              {[['received','Received'],['sent','Sent']].map(([key,label]) => (
+                <button key={key} onClick={() => setInquiryMode(key)}
+                  style={{ padding:'10px 18px', borderRadius:12, border:'1px solid #e4e8f0', cursor:'pointer',
+                    background:inquiryMode===key?'#0a1628':'#fff', color:inquiryMode===key?'#fff':'#4a5568' }}>
+                  {label} {key==='received' ? `(${inbox.length})` : `(${sentInquiries.length})`}
+                </button>
+              ))}
+            </div>
+            {loadI ? (
+              <div className="skel" style={{ height:100, borderRadius:16 }} />
+            ) : (inquiryMode==='received' ? inbox : sentInquiries).length===0 ? (
+              <div style={{ textAlign:'center', padding:'64px 0' }}>
+                <MessageSquare size={42} style={{ color:'#cdd3e0', margin:'0 auto 14px' }} />
+                <h3 className="font-display" style={{ fontSize:'1.3rem', color:'#0a1628', marginBottom:8 }}>No inquiries yet</h3>
+                <p style={{ color:'#8694aa' }}>{inquiryMode==='received' ? 'Messages from interested buyers will appear here.' : 'Your property enquiries will appear here.'}</p>
+              </div>
+            ) : (
+              <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+                {(inquiryMode==='received' ? inbox : sentInquiries).map(item => (
+                  <div key={item.id} className="card" style={{ borderRadius:18, padding:20 }}>
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:12, flexWrap:'wrap', marginBottom:10 }}>
+                      <div>
+                        <p style={{ fontWeight:700, color:'#0a1628' }}>{item.property?.title || 'Property enquiry'}</p>
+                        <p style={{ fontSize:'0.78rem', color:'#8694aa', marginTop:3 }}>
+                          {inquiryMode==='received' ? `From ${item.buyer?.username}` : `To ${item.seller?.username}`} · {fmtDate(item.created_at)}
+                        </p>
+                      </div>
+                      <span style={{ fontSize:'0.72rem', textTransform:'capitalize', borderRadius:20, padding:'5px 10px', background:'#f1f5f9', color:'#475569' }}>{item.status}</span>
+                    </div>
+                    <p style={{ color:'#4a5568', lineHeight:1.7, whiteSpace:'pre-wrap', overflowWrap:'anywhere' }}>{item.message}</p>
+                    {inquiryMode==='received' && item.status==='new' && (
+                      <div style={{ display:'flex', gap:8, marginTop:14 }}>
+                        <button onClick={() => updateInquiryStatus(item.id,'contacted')} className="btn btn-primary" style={{ padding:'8px 14px', borderRadius:10 }}>Mark Contacted</button>
+                        <button onClick={() => updateInquiryStatus(item.id,'closed')} className="btn btn-outline-amber" style={{ padding:'8px 14px', borderRadius:10 }}>Close</button>
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
