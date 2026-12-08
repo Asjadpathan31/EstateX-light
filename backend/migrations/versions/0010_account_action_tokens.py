@@ -9,6 +9,8 @@ depends_on = None
 
 
 def upgrade():
+    # Preserve access for accounts created before email verification was enforced.
+    op.execute("UPDATE users SET is_verified = TRUE WHERE is_verified IS NULL OR is_verified = FALSE")
     op.create_table(
         "account_action_tokens",
         sa.Column("id", sa.Integer(), primary_key=True),
