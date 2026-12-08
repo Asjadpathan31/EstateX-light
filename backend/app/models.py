@@ -112,6 +112,7 @@ class Property(db.Model):
                 "username": self.owner.username,
                 "avatar": self.owner.avatar,
                 "role": self.owner.role,
+                "is_verified": self.owner.is_verified,
             }
         return data
 
