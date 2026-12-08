@@ -331,3 +331,49 @@ def test_password_change_rejects_wrong_current_password(client):
         "Authorization": f"Bearer {token}",
     }, json={"old_password": "incorrect-password", "new_password": "newpassword456"})
     assert response.status_code == 401
+
+
+
+def test_refresh_token_rotation_rejects_reuse_of_previous_token(client):
+    signup = client.post("/api/auth/signup", json={
+        "username": "Rotation User",
+        "email": "rotation@example.com",
+        "password": "strongpass123",
+    })
+    original_refresh = signup.get_json()["refresh_token"]
+
+    rotated = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {original_refresh}",
+    })
+    assert rotated.status_code == 200
+    replacement_refresh = rotated.get_json()["refresh_token"]
+    assert replacement_refresh != original_refresh
+
+    replay = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {original_refresh}",
+    })
+    assert replay.status_code == 401
+
+    replacement_works = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {replacement_refresh}",
+    })
+    assert replacement_works.status_code == 200
+
+
+def test_logout_revokes_refresh_token(client):
+    signup = client.post("/api/auth/signup", json={
+        "username": "Logout User",
+        "email": "logout@example.com",
+        "password": "strongpass123",
+    })
+    refresh_token = signup.get_json()["refresh_token"]
+
+    logout = client.post("/api/auth/logout", headers={
+        "Authorization": f"Bearer {refresh_token}",
+    })
+    assert logout.status_code == 200
+
+    replay = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {refresh_token}",
+    })
+    assert replay.status_code == 401
