@@ -14,7 +14,12 @@ db = SQLAlchemy()
 jwt = JWTManager()
 bcrypt = Bcrypt()
 migrate = Migrate()
-limiter = Limiter(key_func=get_remote_address, default_limits=[])
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[],
+    storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://'),
+    headers_enabled=True,
+)
 
 
 def create_app(test_config=None):
@@ -44,7 +49,7 @@ def create_app(test_config=None):
 
     db.init_app(app)
     migrate.init_app(app, db, compare_type=True)
-    limiter.init_app(app, storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://'), headers_enabled=True)
+    limiter.init_app(app)
     jwt.init_app(app)
     bcrypt.init_app(app)
 
