@@ -46,8 +46,8 @@ def test_cookie_login_sets_httponly_session_and_csrf_protects_writes(cookie_clie
     assert "access_token" not in payload
     assert "refresh_token" not in payload
 
-    access_cookie = cookie_client.get_cookie("access_token_cookie")
-    refresh_cookie = cookie_client.get_cookie("refresh_token_cookie")
+    access_cookie = cookie_client.get_cookie("access_token_cookie", path="/api/")
+    refresh_cookie = cookie_client.get_cookie("refresh_token_cookie", path="/api/auth")
     access_csrf = cookie_client.get_cookie("csrf_access_token")
     refresh_csrf = cookie_client.get_cookie("csrf_refresh_token")
     assert access_cookie and refresh_cookie and access_csrf and refresh_csrf
@@ -75,7 +75,7 @@ def test_cookie_login_sets_httponly_session_and_csrf_protects_writes(cookie_clie
 def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
     signup = _signup(cookie_client)
     assert signup.status_code == 201
-    old_refresh = cookie_client.get_cookie("refresh_token_cookie").value
+    old_refresh = cookie_client.get_cookie("refresh_token_cookie", path="/api/auth").value
     old_refresh_csrf = cookie_client.get_cookie("csrf_refresh_token").value
 
     rotated = cookie_client.post(
@@ -86,7 +86,7 @@ def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
     assert rotated.status_code == 200
     assert "access_token" not in rotated.get_json()
     assert "refresh_token" not in rotated.get_json()
-    new_refresh = cookie_client.get_cookie("refresh_token_cookie").value
+    new_refresh = cookie_client.get_cookie("refresh_token_cookie", path="/api/auth").value
     assert new_refresh != old_refresh
 
     with cookie_client.application.app_context():
@@ -99,5 +99,5 @@ def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
         headers={"X-CSRF-TOKEN": refresh_csrf},
     )
     assert logged_out.status_code == 200
-    assert cookie_client.get_cookie("access_token_cookie") is None
-    assert cookie_client.get_cookie("refresh_token_cookie") is None
+    assert cookie_client.get_cookie("access_token_cookie", path="/api/") is None
+    assert cookie_client.get_cookie("refresh_token_cookie", path="/api/auth") is None
