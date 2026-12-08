@@ -551,3 +551,47 @@ def test_admin_moderation_requires_admin_and_writes_audit_log(client, app):
     assert entry["action"] == "property_moderated"
     assert entry["before"] == {"is_featured": False}
     assert entry["after"] == {"is_featured": True}
+
+
+
+def test_property_update_rejects_blank_required_fields(client):
+    token = _create_user(client, "blank-update@example.com")
+    property_id = _create_property(client, token).get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for field in ("title", "location", "city", "property_type"):
+        response = client.put(
+            f"/api/properties/update/{property_id}",
+            headers=headers,
+            json={field: "   "},
+        )
+        assert response.status_code == 400
+        assert field in response.get_json()["errors"]
+
+
+def test_property_numeric_fields_reject_fractional_boolean_and_infinite_values(client):
+    token = _create_user(client, "numeric-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "Numeric validation home",
+        "description": "A property used to validate numeric values.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+
+    for invalid_field, invalid_value in (
+        ("bedrooms", 1.5),
+        ("bathrooms", True),
+        ("floor", "2.7"),
+        ("area_sqft", float("inf")),
+        ("area_sqft", float("nan")),
+    ):
+        response = client.post(
+            "/api/properties/add",
+            headers=headers,
+            json={**base, invalid_field: invalid_value},
+        )
+        assert response.status_code == 400
+        assert invalid_field in response.get_json()["errors"]
