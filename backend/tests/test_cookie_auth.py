@@ -117,7 +117,9 @@ def test_cookie_refresh_rotates_token_and_logout_revokes_both_session_tokens(coo
     assert cookie_client.get_cookie("refresh_token_cookie", path="/api/auth") is None
 
     with cookie_client.application.app_context():
-        assert RevokedToken.query.count() == 2
+        # One old refresh token was revoked during rotation; logout revokes
+        # the current refresh token and the current access token.
+        assert RevokedToken.query.count() == 3
 
     # Replaying the copied access JWT must fail even though it has not expired.
     cookie_client.set_cookie("access_token_cookie", access_cookie, path="/api/")
