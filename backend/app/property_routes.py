@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from .models import Property, SavedProperty
 from . import db
 import json
+import math
 from urllib.parse import urlsplit
 
 property_bp = Blueprint("property", __name__)
@@ -30,7 +31,7 @@ def _validate_property(data, partial=False):
         value = data[field]
         if not isinstance(value, str):
             errors[field] = "Must be text"
-        elif len(value.strip()) > limit or (not partial and not value.strip() and field != "description"):
+        elif len(value.strip()) > limit or (field in ("title", "location", "city", "property_type") and not value.strip()):
             errors[field] = f"Must be non-empty and at most {limit} characters"
     if "description" in data and isinstance(data["description"], str) and not data["description"].strip():
         errors["description"] = "Description cannot be empty"
@@ -44,16 +45,20 @@ def _validate_property(data, partial=False):
     for field in ("bedrooms", "bathrooms", "floor", "total_floors", "age_years", "parking"):
         if field in data and data[field] not in (None, ""):
             try:
-                if int(data[field]) < 0:
+                if isinstance(data[field], bool):
                     raise ValueError()
-            except (TypeError, ValueError):
+                numeric_value = float(data[field])
+                if not math.isfinite(numeric_value) or not numeric_value.is_integer() or numeric_value < 0:
+                    raise ValueError()
+            except (TypeError, ValueError, OverflowError):
                 errors[field] = "Must be a non-negative integer"
     if "area_sqft" in data and data["area_sqft"] not in (None, ""):
         try:
-            if float(data["area_sqft"]) <= 0:
+            area = float(data["area_sqft"])
+            if not math.isfinite(area) or area <= 0:
                 raise ValueError()
-        except (TypeError, ValueError):
-            errors["area_sqft"] = "Must be a positive number"
+        except (TypeError, ValueError, OverflowError):
+            errors["area_sqft"] = "Must be a finite positive number"
     if "images" in data:
         images = data["images"]
         if not isinstance(images, list) or len(images) > 10:
