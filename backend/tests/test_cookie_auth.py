@@ -126,7 +126,8 @@ def test_cookie_cors_allows_configured_frontend_with_credentials(cookie_client):
     )
     assert response.headers.get("Access-Control-Allow-Origin") == "http://localhost:5173"
     assert response.headers.get("Access-Control-Allow-Credentials") == "true"
-    assert "X-CSRF-TOKEN" in response.headers.get("Access-Control-Allow-Headers", "")
+    allowed_headers = response.headers.get("Access-Control-Allow-Headers", "").lower()
+    assert "x-csrf-token" in allowed_headers
 
 
 def test_cookie_cors_rejects_unconfigured_frontend_origin(cookie_client):
