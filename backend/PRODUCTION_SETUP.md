@@ -115,3 +115,15 @@ Flask-Limiter returns HTTP 429 when a limit is exceeded and includes standard ra
 Refresh tokens are single-use: a successful refresh revokes the presented token and returns a replacement refresh token alongside the new access token. The logout endpoint accepts the refresh token and revokes it server-side. Revoked token identifiers are stored in the `revoked_tokens` table, created by migration `0004_revoked_tokens`.
 
 Apply the migration with `flask --app run:app db upgrade` before deploying this code. Revocation records should be retained until their corresponding refresh tokens would naturally expire; schedule a reviewed cleanup job only after confirming the configured token lifetime.
+
+
+## Property reports and admin moderation
+
+Apply the latest schema with `flask --app run:app db upgrade` before using these endpoints.
+
+- `POST /api/reports/properties/<property_id>` (JWT): submit one report per user/property. Allowed reasons: `fraud`, `incorrect_information`, `duplicate`, `spam`, `other`. Optional details are limited to 1,000 characters. Listing owners cannot report their own listings.
+- `GET /api/admin/reports?status=open&page=1&per_page=25` (admin JWT): list reports; status may be `open`, `reviewed`, `dismissed`, or `all`.
+- `PATCH /api/admin/reports/<report_id>` (admin JWT): set status to `reviewed` or `dismissed`.
+- `PATCH /api/admin/properties/<property_id>/moderation` (admin JWT): set one or more boolean fields: `is_available`, `is_verified`, `is_featured`.
+
+Admin access requires the existing `users.role` field to equal `admin`. There is deliberately no public API to grant admin privileges. Bootstrap the first administrator only through a trusted database administration session after verifying the account identity; never expose database credentials or add a public admin-registration route. This initial moderation API is backend-only; an admin dashboard UI and durable moderation audit log are not included yet.
