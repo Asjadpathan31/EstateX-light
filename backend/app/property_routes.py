@@ -21,6 +21,13 @@ def _json_object():
     return data if isinstance(data, dict) else None
 
 
+def _numeric_or_none(data, field):
+    value = data.get(field)
+    if value in (None, ""):
+        return None
+    return float(value) if field == "area_sqft" else int(float(value))
+
+
 def _validate_property(data, partial=False):
     errors = {}
     for field, limit in TEXT_LIMITS.items():
@@ -169,11 +176,15 @@ def add_property():
         city=data["city"].strip(), state=data.get("state"), pincode=data.get("pincode"),
         property_type=data["property_type"].strip(),
         listing_type=data.get("listing_type", "sell"),
-        bedrooms=data.get("bedrooms") or None, bathrooms=data.get("bathrooms") or None,
-        area_sqft=data.get("area_sqft") or None, floor=data.get("floor") or None,
-        total_floors=data.get("total_floors") or None, facing=data.get("facing"),
-        age_years=data.get("age_years") or None, furnishing=data.get("furnishing"),
-        parking=data.get("parking") or None,
+        bedrooms=_numeric_or_none(data, "bedrooms"),
+        bathrooms=_numeric_or_none(data, "bathrooms"),
+        area_sqft=_numeric_or_none(data, "area_sqft"),
+        floor=_numeric_or_none(data, "floor"),
+        total_floors=_numeric_or_none(data, "total_floors"),
+        facing=data.get("facing"),
+        age_years=_numeric_or_none(data, "age_years"),
+        furnishing=data.get("furnishing"),
+        parking=_numeric_or_none(data, "parking"),
         amenities=json.dumps(data.get("amenities", [])),
         images=json.dumps(data.get("images", [])),
         rera_number=data.get("rera_number"), user_id=user_id
@@ -208,8 +219,8 @@ def update_property(id):
     for field in fields:
         if field in data:
             value = data[field]
-            if field in nullable_numeric_fields and value == "":
-                value = None
+            if field in nullable_numeric_fields:
+                value = _numeric_or_none(data, field)
             setattr(prop, field, value.strip() if isinstance(value, str) else value)
     if "amenities" in data: prop.amenities = json.dumps(data["amenities"])
     if "images" in data: prop.images = json.dumps(data["images"])
