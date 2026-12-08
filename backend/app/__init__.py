@@ -45,7 +45,13 @@ def create_app(test_config=None):
         ).split(",")
         if origin.strip()
     ]
-    CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": allowed_origins}},
+        supports_credentials=True,
+        allow_headers=["Content-Type", "Authorization", "X-CSRF-TOKEN"],
+        expose_headers=["X-CSRF-TOKEN"],
+    )
 
     db.init_app(app)
     migrate.init_app(app, db, compare_type=True)
@@ -56,6 +62,7 @@ def create_app(test_config=None):
     def is_token_revoked(jwt_header, jwt_payload):
         from .models import RevokedToken
         return RevokedToken.query.filter_by(jti=jwt_payload["jti"]).first() is not None
+
     bcrypt.init_app(app)
 
     from . import models
