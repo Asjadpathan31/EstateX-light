@@ -29,11 +29,11 @@ export default function Dashboard() {
   const [pwLoad, setPwLoad] = useState(false)
 
   useEffect(() => {
-    if (tab==='listings' && !listings.length) {
+    if ((tab==='listings' || tab==='overview') && !listings.length) {
       setLoadL(true)
       API.get('/properties/my-listings').then(r=>setListings(r.data)).catch(()=>{}).finally(()=>setLoadL(false))
     }
-    if (tab==='saved' && !saved.length) {
+    if ((tab==='saved' || tab==='overview') && !saved.length) {
       setLoadS(true)
       API.get('/properties/saved').then(r=>setSaved(r.data)).catch(()=>{}).finally(()=>setLoadS(false))
     }
