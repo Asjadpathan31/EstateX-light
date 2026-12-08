@@ -479,3 +479,34 @@ def test_signup_is_rate_limited(client):
         "password": "strongpassword123",
     })
     assert limited.status_code == 429
+
+
+
+def test_appointment_conflict_includes_exactly_30_minute_boundary(client, app):
+    from datetime import datetime, timedelta
+    from app import db
+    from app.models import User, PropertyAppointment
+    from app.appointment_routes import _has_seller_conflict
+
+    seller_token = _create_user(client, "appointment-seller@example.com")
+    buyer_token = _create_user(client, "appointment-buyer@example.com")
+    created = _create_property(client, seller_token)
+    property_id = created.get_json()["property"]["id"]
+
+    with app.app_context():
+        seller = User.query.filter_by(email="appointment-seller@example.com").first()
+        buyer = User.query.filter_by(email="appointment-buyer@example.com").first()
+        accepted_time = datetime.utcnow() + timedelta(days=2)
+        accepted = PropertyAppointment(
+            scheduled_at=accepted_time,
+            status="accepted",
+            buyer_id=buyer.id,
+            seller_id=seller.id,
+            property_id=property_id,
+        )
+        db.session.add(accepted)
+        db.session.commit()
+
+        assert _has_seller_conflict(seller.id, accepted_time + timedelta(minutes=30))
+        assert _has_seller_conflict(seller.id, accepted_time - timedelta(minutes=30))
+        assert not _has_seller_conflict(seller.id, accepted_time + timedelta(minutes=30, seconds=1))
