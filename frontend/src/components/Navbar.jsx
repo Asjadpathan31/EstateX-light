@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
-import { Building2, Menu, X, ChevronDown, LayoutDashboard, LogOut, PlusCircle } from 'lucide-react'
+import { Building2, Menu, X, ChevronDown, LayoutDashboard, LogOut, PlusCircle, ShieldCheck } from 'lucide-react'
 
 export default function Navbar() {
   const { user, logout } = useAuth()
@@ -74,7 +74,7 @@ export default function Navbar() {
                         <p style={{ fontSize:'0.875rem', fontWeight:700, color:'#0a1628' }}>{user.username}</p>
                         <p style={{ fontSize:'0.75rem', color:'#8694aa', marginTop:2 }}>{user.email}</p>
                       </div>
-                      {[{ Icon:LayoutDashboard, label:'Dashboard', to:'/dashboard' }, { Icon:PlusCircle, label:'List Property', to:'/add-property' }].map(item => (
+                      {[{ Icon:LayoutDashboard, label:'Dashboard', to:'/dashboard' }, ...(user.role === 'admin' ? [{ Icon:ShieldCheck, label:'Admin Moderation', to:'/admin' }] : []), { Icon:PlusCircle, label:'List Property', to:'/add-property' }].map(item => (
                         <Link key={item.to} to={item.to} onClick={() => setUserMenu(false)}
                           style={{ display:'flex', alignItems:'center', gap:10, padding:'11px 16px', textDecoration:'none', color:'#4a5568', fontSize:'0.875rem' }}
                           onMouseEnter={e => e.currentTarget.style.background='#f7f8fc'}
@@ -114,7 +114,7 @@ export default function Navbar() {
           <motion.div initial={{ opacity:0,x:'100%' }} animate={{ opacity:1,x:0 }} exit={{ opacity:0,x:'100%' }}
             transition={{ type:'spring', damping:28, stiffness:280 }}
             style={{ position:'fixed', inset:0, zIndex:490, background:'#fff', paddingTop:86, padding:'86px 24px 40px', display:'flex', flexDirection:'column', gap:6 }}>
-            {[['/', 'Home'], ['/properties','Properties'], ...(user ? [['/add-property','List Property'],['/dashboard','Dashboard']] : [])].map(([to,label],i) => (
+            {[['/', 'Home'], ['/properties','Properties'], ...(user ? [['/add-property','List Property'],['/dashboard','Dashboard'], ...(user.role === 'admin' ? [['/admin','Admin Moderation']] : [])] : [])].map(([to,label],i) => (
               <motion.div key={to} initial={{ opacity:0,x:30 }} animate={{ opacity:1,x:0 }} transition={{ delay:i*0.06 }}>
                 <NavLink to={to} onClick={() => setMobileOpen(false)}
                   style={({ isActive }) => ({ display:'block', padding:'14px 18px', borderRadius:14, textDecoration:'none', fontSize:'1.05rem', fontWeight:600, color:isActive?'#0a1628':'#4a5568', background:isActive?'#f1f3f7':'transparent' })}>
