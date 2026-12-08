@@ -1,11 +1,10 @@
 services:
   - type: web
-    name: estatex-light-api
-    runtime: python
+    name: estatex-light
+    runtime: docker
     plan: free
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:$PORT run:app
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health
     envVars:
       - key: SECRET_KEY
@@ -18,14 +17,3 @@ services:
         value: https://estatex-light.onrender.com
       - key: JWT_COOKIE_SECURE
         value: "true"
-      - key: PYTHON_VERSION
-        value: 3.11.9
-
-  - type: static
-    name: estatex-light
-    plan: free
-    buildCommand: cd frontend && npm install && npm run build
-    staticPublishPath: frontend/dist
-    envVars:
-      - key: VITE_API_URL
-        value: https://estatex-light-api.onrender.com/api
