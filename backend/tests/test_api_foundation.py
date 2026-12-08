@@ -662,3 +662,33 @@ def test_appointment_rejects_boolean_fractional_and_nonpositive_property_ids(cli
             "scheduled_at": "2027-01-01T10:00:00+05:30",
         })
         assert response.status_code == 400
+
+
+
+def test_property_numeric_values_are_normalized_before_persistence(client):
+    token = _create_user(client, "numeric-normalization@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/properties/add", headers=headers, json={
+        "title": "Numeric normalization home",
+        "description": "A property used to validate numeric normalization.",
+        "price": "3200000",
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+        "bedrooms": "2.0",
+        "area_sqft": "850",
+    })
+    assert created.status_code == 201
+    prop = created.get_json()["property"]
+    assert prop["bedrooms"] == 2
+    assert prop["area_sqft"] == 850.0
+
+    property_id = prop["id"]
+    updated = client.put(
+        f"/api/properties/update/{property_id}",
+        headers=headers,
+        json={"bedrooms": "3.0", "area_sqft": "900"},
+    )
+    assert updated.status_code == 200
+    assert updated.get_json()["property"]["bedrooms"] == 3
+    assert updated.get_json()["property"]["area_sqft"] == 900.0
