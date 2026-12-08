@@ -13,6 +13,8 @@ export default function AdminDashboard() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(null)
+  const [auditLogs, setAuditLogs] = useState([])
+  const [auditLoading, setAuditLoading] = useState(true)
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -26,7 +28,20 @@ export default function AdminDashboard() {
     }
   }, [status, page])
 
+  const loadAuditLogs = useCallback(async () => {
+    setAuditLoading(true)
+    try {
+      const response = await API.get('/admin/audit-logs', { params: { page: 1, per_page: 10 } })
+      setAuditLogs(response.data.logs || [])
+    } catch {
+      toast.error('Could not load moderation history')
+    } finally {
+      setAuditLoading(false)
+    }
+  }, [])
+
   useEffect(() => { loadReports() }, [loadReports])
+  useEffect(() => { loadAuditLogs() }, [loadAuditLogs])
 
   const updateReport = async (id, nextStatus) => {
     setBusy(id)
@@ -34,6 +49,7 @@ export default function AdminDashboard() {
       await API.patch(`/admin/reports/${id}`, { status: nextStatus })
       toast.success(nextStatus === 'reviewed' ? 'Report marked as reviewed' : 'Report dismissed')
       await loadReports()
+      await loadAuditLogs()
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not update report')
     } finally {
@@ -47,6 +63,7 @@ export default function AdminDashboard() {
       await API.patch(`/admin/properties/${id}/moderation`, values)
       toast.success('Listing moderation updated')
       await loadReports()
+      await loadAuditLogs()
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not update listing')
     } finally {
@@ -118,6 +135,24 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        <section style={{ ...panel, marginTop: 24 }}>
+          <h2 style={{ color: '#0a1628', fontSize: 18, margin: '0 0 14px' }}>Moderation activity</h2>
+          {auditLoading ? <p style={{ color: '#64748b' }}>Loading activity…</p> : auditLogs.length === 0 ? (
+            <p style={{ color: '#64748b', margin: 0 }}>No moderation actions recorded yet.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {auditLogs.map(log => (
+                <div key={log.id} style={{ borderTop: '1px solid #edf0f5', paddingTop: 10, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <strong style={{ color: '#334155', fontSize: 13 }}>{log.action.replaceAll('_', ' ')}</strong>
+                    <p style={{ color: '#64748b', fontSize: 12, margin: '3px 0 0' }}>By {log.actor?.username} · {log.entity_type} #{log.entity_id}</p>
+                  </div>
+                  <span style={{ color: '#94a3b8', fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
         {data.pages > 1 && <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 22 }}>
           <button disabled={page <= 1} onClick={() => setPage(value => value - 1)} style={button}>Previous</button>
           <span style={{ color: '#64748b', fontSize: 13 }}>Page {page} of {data.pages}</span>
