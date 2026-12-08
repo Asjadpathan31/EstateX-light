@@ -34,12 +34,19 @@ def create_app(test_config=None):
 
     # Fail fast on Render instead of silently launching with local secrets or SQLite.
     if os.getenv("RENDER", "").lower() == "true" and not test_config:
-        required = ("SECRET_KEY", "JWT_SECRET_KEY", "DATABASE_URL")
+        required = (
+            "SECRET_KEY", "JWT_SECRET_KEY", "DATABASE_URL", "FRONTEND_BASE_URL",
+            "MAIL_SERVER", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_DEFAULT_SENDER",
+        )
         missing = [key for key in required if not os.getenv(key)]
         if missing:
             raise RuntimeError("Missing required production environment variables: " + ", ".join(missing))
         if os.getenv("DATABASE_URL", "").startswith("sqlite"):
             raise RuntimeError("Production requires a persistent PostgreSQL DATABASE_URL; SQLite is not supported.")
+        if not os.getenv("FRONTEND_BASE_URL", "").startswith("https://"):
+            raise RuntimeError("Production FRONTEND_BASE_URL must use HTTPS.")
+        if os.getenv("MAIL_USE_TLS", "true").lower() != "true":
+            raise RuntimeError("Production SMTP delivery must use STARTTLS (MAIL_USE_TLS=true).")
 
     allowed_origins = [
         origin.strip()
