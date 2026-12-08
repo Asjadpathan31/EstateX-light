@@ -78,10 +78,10 @@ Public property payloads and inquiry records do not expose email addresses or ph
 
 ## Deployment order
 
-1. Provision persistent PostgreSQL and configure secrets plus exact frontend origins.
+1. Provision persistent PostgreSQL and configure the database URL and application secrets.
 2. Back up the current database (if any) and verify the restore procedure.
 3. Apply or baseline migrations using the correct procedure above.
-4. Deploy the application code.
+4. Deploy the single-origin Docker web service from the repository root using `render.yaml`.
 5. Verify `/api/health` returns HTTP 200 and exercise signup, login, listing, save, and review flows against the deployed service.
 
 Do not merge or declare production readiness based only on a successful build. A live deployment and real workflow verification are still required.
@@ -117,7 +117,9 @@ Flask-Limiter returns HTTP 429 when a limit is exceeded and includes standard ra
 
 Browser authentication uses JWTs in HttpOnly cookies; the access and refresh tokens are not returned in production JSON and are not stored in localStorage. The frontend receives only the non-HttpOnly CSRF values in the login/signup/refresh JSON responses, and can re-bootstrap them after reload through `GET /api/auth/csrf` (marked `Cache-Control: no-store`). It keeps these values in memory and sends them in the `X-CSRF-TOKEN` header for state-changing requests. Refresh and logout use the refresh CSRF value. The frontend never needs to read API-host cookies, and cookie scope is not widened across provider subdomains. The API requires credentialed CORS with exact origins; do not use wildcard origins with credentials.
 
-The Render Blueprint uses separate frontend and API subdomains under `onrender.com`. They are cross-origin but same-site when both use HTTPS, so the configured `SameSite=Lax` cookies can be sent with credentialed requests. Keep `FRONTEND_ORIGINS` limited to the exact deployed frontend origin(s), and keep `JWT_COOKIE_SECURE=true` in production. For local HTTP development, the configuration defaults cookie Secure to false; never carry that setting into a public deployment.
+The Render Blueprint deploys the React build and Flask API together as one Docker web service at `https://estatex-light.onrender.com`. The frontend calls relative `/api` routes, so browser sessions are same-origin and do not depend on third-party cookies or cross-subdomain cookie sharing. This is intentional: Render's shared `onrender.com` hostnames are separate sites under the Public Suffix List, so splitting the frontend and API across those hostnames breaks the current `SameSite=Lax` cookie flow in browsers. Keep `JWT_COOKIE_SECURE=true` in production. For local HTTP development, the configuration defaults cookie Secure to false; never carry that setting into a public deployment.
+
+The root-level `Dockerfile` builds the frontend in a Node stage, installs the Python backend in the runtime stage, and copies the compiled React assets into the image. Flask serves the SPA entry point and static assets from the same origin as `/api`. Unknown `/api/*` routes remain 404 responses rather than falling through to the SPA. The Render deployment therefore uses a single free web service instead of a separate static-site service and API service.
 
 Cookie-session regression tests run with CSRF enabled in `backend/tests/test_cookie_auth.py`. The rest of the API regression suite retains an explicit header-token test configuration; that compatibility mode is not the production browser configuration.
 
