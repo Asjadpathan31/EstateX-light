@@ -2,7 +2,8 @@ import axios from 'axios'
 
 // VITE_API_URL should include the /api suffix in deployed environments.
 // During local development, Vite proxies /api to Flask (see vite.config.js).
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\\/+$/, '')
+const API_BASE_RAW = import.meta.env.VITE_API_URL || '/api'
+const API_BASE = API_BASE_RAW.endsWith('/') ? API_BASE_RAW.slice(0, -1) : API_BASE_RAW
 
 function readCookie(name) {
   if (typeof document === 'undefined') return null
