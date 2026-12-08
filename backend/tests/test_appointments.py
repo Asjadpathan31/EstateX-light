@@ -1,0 +1,121 @@
+from datetime import datetime, timedelta, timezone
+
+
+def _register(client, email):
+    response = client.post("/api/auth/signup", json={
+        "username": email.split("@")[0],
+        "email": email,
+        "password": "strong-pass-123",
+    })
+    assert response.status_code == 201
+    return response.get_json()["access_token"]
+
+
+def _listing(client, token):
+    response = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Visit-ready apartment",
+        "description": "A spacious apartment available for an in-person visit.",
+        "price": 8500000,
+        "location": "Baner",
+        "city": "Pune",
+        "property_type": "Apartment",
+        "listing_type": "sell",
+    })
+    assert response.status_code == 201
+    return response.get_json()["property"]["id"]
+
+
+def _future_time(days=2):
+    return (datetime.now(timezone.utc) + timedelta(days=days)).replace(
+        minute=0, second=0, microsecond=0
+    ).isoformat()
+
+
+def test_buyer_can_request_visit_and_seller_can_accept(client):
+    seller = _register(client, "visit-seller@example.com")
+    buyer = _register(client, "visit-buyer@example.com")
+    property_id = _listing(client, seller)
+
+    response = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {buyer}",
+    }, json={"property_id": property_id, "scheduled_at": _future_time(), "note": "Two visitors"})
+    assert response.status_code == 201
+    appointment_id = response.get_json()["appointment"]["id"]
+    assert response.get_json()["appointment"]["status"] == "requested"
+
+    inbox = client.get("/api/appointments/inbox", headers={"Authorization": f"Bearer " + seller})
+    assert inbox.status_code == 200
+    assert len(inbox.get_json()) == 1
+
+    accepted = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "accept"})
+    assert accepted.status_code == 200
+    assert accepted.get_json()["appointment"]["status"] == "accepted"
+
+
+def test_appointment_rejects_unauthorized_and_self_booking(client):
+    seller = _register(client, "visit-owner@example.com")
+    buyer = _register(client, "visit-outsider@example.com")
+    property_id = _listing(client, seller)
+
+    own = client.post("/api/appointments/", headers={"Authorization": f"Bearer {seller}"}, json={
+        "property_id": property_id, "scheduled_at": _future_time(),
+    })
+    assert own.status_code == 403
+
+    created = client.post("/api/appointments/", headers={"Authorization": f"Bearer {buyer}"}, json={
+        "property_id": property_id, "scheduled_at": _future_time(),
+    })
+    appointment_id = created.get_json()["appointment"]["id"]
+
+    forbidden = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "cancel"})
+    assert forbidden.status_code == 400
+
+    other = _register(client, "visit-other@example.com")
+    forbidden = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {other}",
+    }, json={"action": "accept"})
+    assert forbidden.status_code == 403
+
+
+def test_seller_can_propose_new_time_and_buyer_can_accept(client):
+    seller = _register(client, "visit-reschedule-seller@example.com")
+    buyer = _register(client, "visit-reschedule-buyer@example.com")
+    property_id = _listing(client, seller)
+    created = client.post("/api/appointments/", headers={"Authorization": f"Bearer {buyer}"}, json={
+        "property_id": property_id, "scheduled_at": _future_time(2),
+    })
+    appointment_id = created.get_json()["appointment"]["id"]
+
+    proposed = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "propose_reschedule", "proposed_at": _future_time(4)})
+    assert proposed.status_code == 200
+    assert proposed.get_json()["appointment"]["status"] == "reschedule_proposed"
+
+    confirmed = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {buyer}",
+    }, json={"action": "accept_proposal"})
+    assert confirmed.status_code == 200
+    assert confirmed.get_json()["appointment"]["status"] == "accepted"
+
+
+def test_appointment_requires_timezone_and_future_date(client):
+    seller = _register(client, "visit-date-seller@example.com")
+    buyer = _register(client, "visit-date-buyer@example.com")
+    property_id = _listing(client, seller)
+
+    naive = client.post("/api/appointments/", headers={"Authorization": f"Bearer {buyer}"}, json={
+        "property_id": property_id, "scheduled_at": "2030-01-01T10:00:00",
+    })
+    assert naive.status_code == 400
+
+    past = client.post("/api/appointments/", headers={"Authorization": f"Bearer {buyer}"}, json={
+        "property_id": property_id, "scheduled_at": "2020-01-01T10:00:00+00:00",
+    })
+    assert past.status_code == 400
