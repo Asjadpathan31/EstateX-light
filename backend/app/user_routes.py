@@ -64,9 +64,10 @@ def change_password():
     if len(new_password) < 8 or len(new_password) > 128:
         return jsonify({"message": "Password must be 8-128 characters"}), 400
     user.password = bcrypt.generate_password_hash(new_password).decode("utf-8")
+    # Invalidate every access and refresh token issued to this account.
+    user.auth_token_version += 1
 
-    # Revoke the access token used for this password change. The client then
-    # logs out, which revokes its current refresh token through /auth/logout.
+    # The version bump above invalidates all sessions, including other devices.
     claims = get_jwt()
     db.session.add(RevokedToken(
         jti=claims["jti"], token_type=claims.get("type", "access"), user_id=user.id
