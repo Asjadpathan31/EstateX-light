@@ -42,6 +42,13 @@ export default function Dashboard() {
       setLoadS(true)
       API.get('/properties/saved').then(r=>setSaved(r.data)).catch(()=>{}).finally(()=>setLoadS(false))
     }
+    if (tab==='appointments' && !appointmentsLoaded) {
+      setLoadA(true)
+      Promise.all([API.get('/appointments/inbox'), API.get('/appointments/sent')])
+        .then(([received, sent]) => { setAppointments(received.data); setSentAppointments(sent.data); setAppointmentsLoaded(true) })
+        .catch(() => toast.error('Could not load visit requests'))
+        .finally(() => setLoadA(false))
+    }
     if (tab==='inquiries' && !inquiriesLoaded) {
       setLoadI(true)
       Promise.all([API.get('/inquiries/inbox'), API.get('/inquiries/sent')])
@@ -73,6 +80,23 @@ export default function Dashboard() {
     }
   }
 
+  const updateAppointment = async (id, action, proposedAt) => {
+    try {
+      const payload = { action }
+      if (proposedAt) payload.proposed_at = proposedAt
+      const response = await API.patch('/appointments/' + id, payload)
+      setAppointments(items => items.map(item => item.id === id ? response.data.appointment : item))
+      setSentAppointments(items => items.map(item => item.id === id ? response.data.appointment : item))
+      toast.success('Visit request updated')
+    } catch (error) { toast.error(error.response?.data?.message || 'Could not update visit request') }
+  }
+  const proposeNewVisitTime = id => {
+    const value = window.prompt('Enter new date and time, for example 2026-12-20T15:00')
+    if (!value) return
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime()) || date <= new Date()) { toast.error('Enter a valid future date and time'); return }
+    updateAppointment(id, 'propose_reschedule', date.toISOString())
+  }
   const changePw = async () => {
     if (pw.new_password!==pw.confirm) { toast.error("Passwords don't match"); return }
     if (pw.new_password.length<8) { toast.error('Password must be at least 8 characters'); return }
