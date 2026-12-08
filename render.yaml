@@ -15,6 +15,20 @@ services:
         sync: false
       - key: FRONTEND_ORIGINS
         value: https://estatex-light-api.onrender.com
+      - key: FRONTEND_BASE_URL
+        value: https://estatex-light-api.onrender.com
+      - key: MAIL_SERVER
+        sync: false
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_DEFAULT_SENDER
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USE_TLS
+        value: "true"
       - key: JWT_COOKIE_SECURE
         value: "true"
 
