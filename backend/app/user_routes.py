@@ -11,7 +11,7 @@ user_bp = Blueprint("user", __name__)
 @limiter.limit("10 per hour")
 @jwt_required()
 def update_profile():
-    user = User.query.get_or_404(int(get_jwt_identity()))
+    user = db.get_or_404(User, int(get_jwt_identity()))
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
@@ -51,7 +51,7 @@ def update_profile():
 @limiter.limit("5 per hour")
 @jwt_required()
 def change_password():
-    user = User.query.get_or_404(int(get_jwt_identity()))
+    user = db.get_or_404(User, int(get_jwt_identity()))
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
