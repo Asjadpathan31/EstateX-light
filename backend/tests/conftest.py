@@ -15,6 +15,10 @@ def app():
         "JWT_SECRET_KEY": "test-jwt-secret",
         "SQLALCHEMY_DATABASE_URI": os.getenv("TEST_DATABASE_URL", "sqlite://"),
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+        # Existing route tests exercise the legacy bearer-token API explicitly.
+        # Dedicated cookie-session tests below verify the production default.
+        "JWT_TOKEN_LOCATION": ["headers"],
+        "JWT_COOKIE_CSRF_PROTECT": False,
     })
     with app.app_context():
         db.create_all()
