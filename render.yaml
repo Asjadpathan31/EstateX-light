@@ -16,6 +16,8 @@ services:
         sync: false
       - key: FRONTEND_ORIGINS
         value: https://estatex-light.onrender.com,http://localhost:5173
+      - key: JWT_COOKIE_SECURE
+        value: "true"
       - key: PYTHON_VERSION
         value: 3.11.9
 
