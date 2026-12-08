@@ -216,3 +216,28 @@ class PropertyReport(db.Model):
                 "is_featured": self.property_listing.is_featured,
             },
         }
+
+
+class ModerationAuditLog(db.Model):
+    __tablename__ = "moderation_audit_logs"
+    id = db.Column(db.Integer, primary_key=True)
+    actor_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    action = db.Column(db.String(40), nullable=False)
+    entity_type = db.Column(db.String(30), nullable=False)
+    entity_id = db.Column(db.Integer, nullable=False, index=True)
+    before_data = db.Column(db.Text, nullable=True)
+    after_data = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    actor = db.relationship("User", foreign_keys=[actor_id])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "actor": {"id": self.actor.id, "username": self.actor.username},
+            "action": self.action,
+            "entity_type": self.entity_type,
+            "entity_id": self.entity_id,
+            "before": json.loads(self.before_data) if self.before_data else None,
+            "after": json.loads(self.after_data),
+            "created_at": self.created_at.isoformat(),
+        }
