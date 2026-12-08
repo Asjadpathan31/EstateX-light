@@ -89,6 +89,8 @@ def create_app(test_config=None):
     bcrypt.init_app(app)
 
     from . import models
+    from .account_token_maintenance import register_account_action_token_cleanup
+    register_account_action_token_cleanup(app)
     from .auth import auth
     from .property_routes import property_bp
     from .user_routes import user_bp
