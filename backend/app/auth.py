@@ -77,7 +77,12 @@ def refresh():
     db.session.add(RevokedToken(
         jti=claims["jti"], token_type="refresh", user_id=int(get_jwt_identity())
     ))
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # A concurrent refresh may have consumed this one-time token first.
+        db.session.rollback()
+        return jsonify({"message": "Refresh token has already been used"}), 401
     return jsonify({
         "access_token": create_access_token(identity=get_jwt_identity()),
         "refresh_token": create_refresh_token(identity=get_jwt_identity()),
@@ -91,7 +96,11 @@ def logout():
     db.session.add(RevokedToken(
         jti=claims["jti"], token_type="refresh", user_id=int(get_jwt_identity())
     ))
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"message": "Refresh token has already been used"}), 401
     return jsonify({"message": "Logged out successfully"})
 
 
