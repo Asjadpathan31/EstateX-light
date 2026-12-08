@@ -27,7 +27,14 @@ export default function AddProperty() {
   const togAmenity = a => setF(p => ({ ...p, amenities: p.amenities.includes(a) ? p.amenities.filter(x=>x!==a) : [...p.amenities,a] }))
   const addImg = () => {
     const url = f.imgUrl.trim()
-    if (!url || !url.startsWith('http')) { toast.error('Enter a valid image URL'); return }
+    let parsed
+    try { parsed = new URL(url) } catch { toast.error('Enter a valid HTTPS image URL'); return }
+    if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+      toast.error('Only valid HTTPS image URLs are accepted')
+      return
+    }
+    if (f.images.length >= 10) { toast.error('You can add up to 10 images'); return }
+    if (f.images.includes(url)) { toast.error('This image is already added'); return }
     setF(p => ({ ...p, images:[...p.images,url], imgUrl:'' }))
   }
   const rmImg = i => setF(p => ({ ...p, images:p.images.filter((_,idx)=>idx!==i) }))
@@ -195,9 +202,9 @@ export default function AddProperty() {
                 </div>
                 {/* Images */}
                 <div>
-                  <label className="lbl">Property Images (URL)</label>
+                  <label className="lbl">Property Images (HTTPS URL · up to 10)</label>
                   <div style={{ display:'flex', gap:8, marginTop:4 }}>
-                    <input type="text" placeholder="https://images.unsplash.com/…" value={f.imgUrl}
+                    <input type="text" placeholder="https://example.com/property-photo.jpg" value={f.imgUrl}
                       onChange={e => s('imgUrl',e.target.value)}
                       onKeyDown={e => e.key==='Enter' && (e.preventDefault(), addImg())}
                       className="inp" style={{ flex:1, padding:'11px 14px', borderRadius:14 }} />
