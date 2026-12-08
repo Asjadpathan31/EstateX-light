@@ -182,7 +182,7 @@ def add_property():
 @jwt_required()
 def update_property(id):
     user_id = int(get_jwt_identity())
-    prop = Property.query.get_or_404(id)
+    prop = db.get_or_404(Property, id)
     if prop.user_id != user_id:
         return jsonify({"message": "Unauthorized"}), 403
     data = _json_object()
@@ -213,7 +213,7 @@ def update_property(id):
 @jwt_required()
 def delete_property(id):
     user_id = int(get_jwt_identity())
-    prop = Property.query.get_or_404(id)
+    prop = db.get_or_404(Property, id)
     if prop.user_id != user_id:
         return jsonify({"message": "Unauthorized"}), 403
     db.session.delete(prop)
