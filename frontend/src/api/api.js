@@ -38,8 +38,8 @@ API.interceptors.response.use(
   async (error) => {
     const original = error.config
     const url = original?.url || ''
-    const isAuthEndpoint = /\\/auth\\/(login|signup|refresh|logout)/.test(url)
-    const isSessionProbe = /\\/auth\\/me(?:\\?|$)/.test(url)
+    const isAuthEndpoint = ['/auth/login', '/auth/signup', '/auth/refresh', '/auth/logout'].some(path => url.includes(path))
+    const isSessionProbe = url.includes('/auth/me')
     const shouldRedirect = !isSessionProbe
       && window.location.pathname !== '/login'
       && window.location.pathname !== '/register'
