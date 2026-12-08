@@ -44,7 +44,13 @@ export function AuthProvider({ children }) {
     return res.data
   }
 
-  const logout = () => {
+  const logout = async () => {
+    const refreshToken = localStorage.getItem('refresh_token')
+    if (refreshToken) {
+      try {
+        await API.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${refreshToken}` } })
+      } catch { /* Always clear the local session, even when the API is unavailable. */ }
+    }
     localStorage.removeItem('token')
     localStorage.removeItem('refresh_token')
     setUser(null)
