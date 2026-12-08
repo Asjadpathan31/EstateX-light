@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from . import db, limiter
-from .models import Property, PropertyAppointment
+from .models import Property, PropertyAppointment, User
 
 appointment_bp = Blueprint("appointment", __name__)
 
@@ -35,6 +35,21 @@ def _has_seller_conflict(seller_id, when, exclude_id=None):
     if exclude_id is not None:
         query = query.filter(PropertyAppointment.id != exclude_id)
     return query.first() is not None
+
+
+def _lock_seller_schedule(seller_id):
+    """Acquire a per-seller write lock before checking/accepting a visit.
+
+    The atomic UPDATE obtains a row lock in PostgreSQL (the production database)
+    and serializes writers in SQLite test/development databases.
+    """
+    updated = db.session.query(User).filter(
+        User.id == seller_id
+    ).update(
+        {User.appointment_lock_version: User.appointment_lock_version + 1},
+        synchronize_session=False,
+    )
+    return updated == 1
 
 
 @appointment_bp.route("/", methods=["POST"])
@@ -103,6 +118,9 @@ def update_appointment(appointment_id):
         if appointment.status != "requested":
             return jsonify({"message": "Only requested visits can be managed by the owner"}), 409
         if action == "accept":
+            if not _lock_seller_schedule(appointment.seller_id):
+                db.session.rollback()
+                return jsonify({"message": "Unable to reserve the seller schedule; retry the request"}), 409
             if _has_seller_conflict(appointment.seller_id, appointment.scheduled_at, appointment.id):
                 return jsonify({"message": "You already have an accepted visit within one hour of this time"}), 409
             appointment.status = "accepted"
@@ -125,6 +143,9 @@ def update_appointment(appointment_id):
             appointment.status = "cancelled"
             appointment.proposed_at = None
         elif action == "accept_proposal" and appointment.status == "reschedule_proposed" and appointment.proposed_at:
+            if not _lock_seller_schedule(appointment.seller_id):
+                db.session.rollback()
+                return jsonify({"message": "Unable to reserve the seller schedule; retry the request"}), 409
             if _has_seller_conflict(appointment.seller_id, appointment.proposed_at, appointment.id):
                 return jsonify({"message": "That proposed time is no longer available"}), 409
             appointment.scheduled_at = appointment.proposed_at
