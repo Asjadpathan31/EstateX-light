@@ -69,6 +69,7 @@ class Property(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     saves = db.relationship("SavedProperty", backref="property", lazy=True, cascade="all, delete-orphan")
     reviews = db.relationship("Review", backref="property", lazy=True, cascade="all, delete-orphan")
+    appointments = db.relationship("PropertyAppointment", backref="property", lazy=True, cascade="all, delete-orphan")
 
     def to_dict(self, include_owner=False):
         data = {
