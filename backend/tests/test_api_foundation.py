@@ -53,3 +53,28 @@ def test_refresh_token_returns_new_access_token(client):
     })
     assert response.status_code == 200
     assert response.get_json()["access_token"]
+
+def test_public_listing_does_not_expose_seller_contact_details(client):
+    signup = client.post("/api/auth/signup", json={
+        "username": "Property Owner",
+        "email": "owner@example.com",
+        "password": "testpass123",
+    })
+    token = signup.get_json()["access_token"]
+    created = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Test apartment",
+        "description": "A test property",
+        "price": 5000000,
+        "location": "Baner",
+        "city": "Pune",
+        "property_type": "apartment",
+        "listing_type": "sell",
+    })
+    assert created.status_code == 201
+
+    listing = client.get("/api/properties/").get_json()["properties"][0]
+    assert listing["owner"]["username"] == "Property Owner"
+    assert "email" not in listing["owner"]
+    assert "phone" not in listing["owner"]
