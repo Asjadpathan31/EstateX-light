@@ -13,6 +13,7 @@ from flask_jwt_extended import (
 )
 from sqlalchemy.exc import IntegrityError
 from .models import User, RevokedToken
+from .passwords import password_validation_error, verify_password_hash
 from . import db, bcrypt, limiter
 
 auth = Blueprint("auth", __name__)
@@ -61,8 +62,9 @@ def signup():
         return jsonify({"message": "All fields are required"}), 400
     if len(username) > 100 or len(email) > 120 or "@" not in email:
         return jsonify({"message": "Enter a valid name and email"}), 400
-    if len(password) < 8 or len(password) > 128:
-        return jsonify({"message": "Password must be 8-128 characters"}), 400
+    password_error = password_validation_error(password)
+    if password_error:
+        return jsonify({"message": password_error}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"message": "Email already registered"}), 409
 
@@ -94,7 +96,7 @@ def login():
     if not email or not password:
         return jsonify({"message": "Email and password required"}), 400
     user = User.query.filter_by(email=email).first()
-    if not user or not bcrypt.check_password_hash(user.password, password):
+    if not user or not verify_password_hash(bcrypt, user.password, password):
         return jsonify({"message": "Invalid credentials"}), 401
     return _session_response(
         {"message": "Login successful", "user": user.to_dict()},
