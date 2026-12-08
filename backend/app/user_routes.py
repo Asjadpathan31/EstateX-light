@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 from urllib.parse import urlsplit
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from .models import User, RevokedToken
+from .passwords import password_validation_error, verify_password_hash
 from . import db, bcrypt, limiter
 
 user_bp = Blueprint("user", __name__)
@@ -59,10 +60,11 @@ def change_password():
     new_password = data.get("new_password", "")
     if not isinstance(old_password, str) or not isinstance(new_password, str):
         return jsonify({"message": "Passwords must be text"}), 400
-    if not bcrypt.check_password_hash(user.password, old_password):
+    if not verify_password_hash(bcrypt, user.password, old_password):
         return jsonify({"message": "Current password is incorrect"}), 401
-    if len(new_password) < 8 or len(new_password) > 128:
-        return jsonify({"message": "Password must be 8-128 characters"}), 400
+    password_error = password_validation_error(new_password)
+    if password_error:
+        return jsonify({"message": password_error}), 400
     user.password = bcrypt.generate_password_hash(new_password).decode("utf-8")
     # Invalidate every access and refresh token issued to this account.
     user.auth_token_version += 1
