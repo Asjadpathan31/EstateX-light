@@ -12,7 +12,7 @@ property_bp = Blueprint("property", __name__)
 TEXT_LIMITS = {
     "title": 200, "description": 10000, "location": 200,
     "city": 100, "state": 100, "pincode": 10,
-    "property_type": 50, "listing_type": 20, "furnishing": 30,
+    "property_type": 50, "listing_type": 20, "furnishing": 30, "rera_number": 50,
 }
 
 
