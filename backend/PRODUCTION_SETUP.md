@@ -108,3 +108,10 @@ The API applies request limits to high-risk write/authentication endpoints:
 - New inquiry: 5 attempts per minute per client IP.
 
 Flask-Limiter returns HTTP 429 when a limit is exceeded and includes standard rate-limit headers. By default, the limiter uses in-memory storage, which is suitable only as a basic single-process safeguard: counters are reset on restart and are not shared across multiple instances. For multi-instance production, configure `RATELIMIT_STORAGE_URI` to a managed Redis-compatible store. Do not treat in-memory limits as a complete anti-abuse system.
+
+
+## Refresh-token security
+
+Refresh tokens are single-use: a successful refresh revokes the presented token and returns a replacement refresh token alongside the new access token. The logout endpoint accepts the refresh token and revokes it server-side. Revoked token identifiers are stored in the `revoked_tokens` table, created by migration `0004_revoked_tokens`.
+
+Apply the migration with `flask --app run:app db upgrade` before deploying this code. Revocation records should be retained until their corresponding refresh tokens would naturally expire; schedule a reviewed cleanup job only after confirming the configured token lifetime.
