@@ -96,3 +96,15 @@ pytest -q tests
 ```
 
 The health endpoint `/api/health` checks database connectivity and returns HTTP 503 if the database cannot be reached. It does not expose connection strings or exception details.
+
+
+## API abuse protection
+
+The API applies request limits to high-risk write/authentication endpoints:
+
+- Signup: 5 attempts per hour per client IP.
+- Login: 5 attempts per minute per client IP.
+- Refresh: 10 attempts per minute per client IP.
+- New inquiry: 5 attempts per minute per client IP.
+
+Flask-Limiter returns HTTP 429 when a limit is exceeded and includes standard rate-limit headers. By default, the limiter uses in-memory storage, which is suitable only as a basic single-process safeguard: counters are reset on restart and are not shared across multiple instances. For multi-instance production, configure `RATELIMIT_STORAGE_URI` to a managed Redis-compatible store. Do not treat in-memory limits as a complete anti-abuse system.
