@@ -123,7 +123,7 @@ Cookie-session regression tests run with CSRF enabled in `backend/tests/test_coo
 
 ## Refresh-token security
 
-Refresh tokens are single-use: a successful refresh revokes the presented token and returns a replacement refresh token alongside the new access token. The logout endpoint accepts the refresh token and revokes it server-side. Revoked token identifiers are stored in the `revoked_tokens` table, created by migration `0004_revoked_tokens`.
+Refresh tokens are single-use: a successful refresh revokes the presented token and returns a replacement refresh token alongside the new access token. The logout endpoint accepts the refresh token and revokes it server-side. Revoked token identifiers are stored in the `revoked_tokens` table, created by migration `0004_revoked_tokens`. Migration `0009_auth_token_version` adds an account-wide token version to users; changing a password increments it, invalidating all previously issued access and refresh tokens across devices. Tokens issued before this migration are treated as version 0, so the first password change after upgrade also invalidates those sessions.
 
 Apply the migration with `flask --app run:app db upgrade` before deploying this code. Revocation records should be retained until their corresponding refresh tokens would naturally expire; schedule a reviewed cleanup job only after confirming the configured token lifetime.
 
@@ -145,7 +145,7 @@ Admin actions are written to `moderation_audit_logs` by migration `0006_moderati
 
 ## Property visit appointments
 
-Apply migrations through `0008_appointment_schedule_lock` before using visit scheduling.
+Apply migrations through `0009_auth_token_version` before using visit scheduling and the latest authentication protections.
 
 - `POST /api/appointments/` (JWT): buyer requests a visit with `property_id`, timezone-aware ISO-8601 `scheduled_at`, and optional note (up to 1,000 characters). Requests must be in the next 60 days. The owner cannot book their own listing; creation is limited to 5 requests per minute per IP.
 - `GET /api/appointments/sent` and `GET /api/appointments/inbox` (JWT): buyer's requests and seller's received requests.
