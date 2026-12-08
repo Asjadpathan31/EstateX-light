@@ -139,3 +139,26 @@ def test_cookie_cors_rejects_unconfigured_frontend_origin(cookie_client):
     )
     assert response.headers.get("Access-Control-Allow-Origin") is None
     assert response.headers.get("Access-Control-Allow-Credentials") is None
+
+
+def test_password_change_invalidates_existing_refresh_cookie(cookie_client):
+    signup = _signup(cookie_client)
+    assert signup.status_code == 201
+    access_csrf = cookie_client.get_cookie("csrf_access_token").value
+    refresh_csrf = cookie_client.get_cookie("csrf_refresh_token").value
+
+    changed = cookie_client.put(
+        "/api/users/change-password",
+        json={"old_password": "strong-pass-123", "new_password": "new-strong-pass-456"},
+        headers={"X-CSRF-TOKEN": access_csrf},
+    )
+    assert changed.status_code == 200
+
+    # The browser still holds the old refresh cookie, but its account version
+    # no longer matches the user's credential version.
+    refresh = cookie_client.post(
+        "/api/auth/refresh",
+        json={},
+        headers={"X-CSRF-TOKEN": refresh_csrf},
+    )
+    assert refresh.status_code == 401
