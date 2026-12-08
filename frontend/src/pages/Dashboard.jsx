@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Heart, Eye, Plus, Trash2, LogOut, LayoutDashboard, ChevronRight, AlertTriangle, Check, User, Phone, Mail, Lock, MessageSquare } from 'lucide-react'
+import { Building2, Heart, Eye, Plus, Trash2, LogOut, LayoutDashboard, ChevronRight, AlertTriangle, Check, User, Phone, Mail, Lock, MessageSquare, Calendar } from 'lucide-react'
 import API from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { fmtPrice, fmtDate } from '../utils/format'
 import toast from 'react-hot-toast'
 
-const TABS = [{ key:'overview',label:'Overview' },{ key:'listings',label:'My Listings' },{ key:'saved',label:'Saved' },{ key:'inquiries',label:'Inquiries' },{ key:'profile',label:'Profile' }]
+const TABS = [{ key:'overview',label:'Overview' },{ key:'listings',label:'My Listings' },{ key:'saved',label:'Saved' },{ key:'inquiries',label:'Inquiries' },{ key:'appointments',label:'Visits' },{ key:'profile',label:'Profile' }]
 
 export default function Dashboard() {
   const { user, logout, updateUser } = useAuth()
@@ -20,6 +20,11 @@ export default function Dashboard() {
   const [inquiryMode, setInquiryMode] = useState('received')
   const [loadI, setLoadI] = useState(false)
   const [inquiriesLoaded, setInquiriesLoaded] = useState(false)
+  const [appointments, setAppointments] = useState([])
+  const [sentAppointments, setSentAppointments] = useState([])
+  const [appointmentMode, setAppointmentMode] = useState('received')
+  const [appointmentsLoaded, setAppointmentsLoaded] = useState(false)
+  const [loadA, setLoadA] = useState(false)
   const [loadL, setLoadL]   = useState(false)
   const [loadS, setLoadS]   = useState(false)
   const [delId, setDelId]   = useState(null)
