@@ -2,7 +2,7 @@ name: EstateX Light CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "backend/**"
       - "frontend/**"
@@ -26,6 +26,7 @@ jobs:
           python-version: "3.11"
       - run: pip install -r backend/requirements.txt
       - run: python -m compileall -q backend/app backend/run.py
+      - run: pytest -q backend/tests
 
   frontend:
     runs-on: ubuntu-latest

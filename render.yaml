@@ -12,6 +12,8 @@ services:
         generateValue: true
       - key: JWT_SECRET_KEY
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
       - key: FRONTEND_ORIGINS
         value: https://estatex-light.onrender.com,http://localhost:5173
       - key: PYTHON_VERSION

@@ -12,11 +12,21 @@ jwt = JWTManager()
 bcrypt = Bcrypt()
 
 
-def create_app():
+def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
 
-    # Allow local development and explicitly configured production frontends.
+    # Fail fast on Render instead of silently launching with local secrets or SQLite.
+    if os.getenv("RENDER", "").lower() == "true" and not test_config:
+        required = ("SECRET_KEY", "JWT_SECRET_KEY", "DATABASE_URL")
+        missing = [key for key in required if not os.getenv(key)]
+        if missing:
+            raise RuntimeError("Missing required production environment variables: " + ", ".join(missing))
+        if os.getenv("DATABASE_URL", "").startswith("sqlite"):
+            raise RuntimeError("Production requires a persistent PostgreSQL DATABASE_URL; SQLite is not supported.")
+
     allowed_origins = [
         origin.strip()
         for origin in os.getenv(
@@ -25,7 +35,7 @@ def create_app():
         ).split(",")
         if origin.strip()
     ]
-    CORS(app, resources={r"/api/*": {"origins": allowed_origins}}, supports_credentials=True)
+    CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
 
     db.init_app(app)
     jwt.init_app(app)
