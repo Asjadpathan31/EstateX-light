@@ -7,6 +7,7 @@ on:
       - "backend/**"
       - "frontend/**"
       - "render.yaml"
+      - "Dockerfile"
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
@@ -64,3 +65,5 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Build unified deployment image
+        run: docker build --tag estatex-light:ci .
