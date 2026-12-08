@@ -81,7 +81,8 @@ export default function Login() {
           <style>{`.mobile-logo{display:inline-flex!important}@media(min-width:901px){.mobile-logo{display:none!important}}`}</style>
 
           <h1 className="font-display" style={{ fontSize:'2.2rem',fontWeight:800,color:'#0a1628',marginBottom:6 }}>Welcome back</h1>
-          <p style={{ fontSize:'0.9rem',color:'#8694aa',marginBottom:32 }}>Sign in to your EstateX account</p>
+          <p style={{ fontSize:'0.9rem',color:'#8694aa',marginBottom:16 }}>Sign in to your EstateX account</p>
+          {location.state?.notice && <p role="status" style={{ padding:12, borderRadius:10, background:'#fff7e6', color:'#805b16', fontSize:'.82rem', lineHeight:1.6, marginBottom:18 }}>{location.state.notice}</p>}
 
           <form onSubmit={submit} style={{ display:'flex',flexDirection:'column',gap:16 }}>
             <div>
@@ -94,7 +95,10 @@ export default function Login() {
               {err.email && <p style={{ fontSize:'0.73rem',color:'#dc2626',marginTop:4 }}>{err.email}</p>}
             </div>
             <div>
-              <label className="lbl">Password</label>
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:7 }}>
+                <label className="lbl" style={{ margin:0 }}>Password</label>
+                <Link to="/forgot-password" style={{ color:'#b1842d', textDecoration:'none', fontSize:'.78rem', fontWeight:700 }}>Forgot password?</Link>
+              </div>
               <div style={{ position:'relative' }}>
                 <Lock size={15} style={{ position:'absolute',left:14,top:'50%',transform:'translateY(-50%)',color:'#cdd3e0' }}/>
                 <input type={show?'text':'password'} placeholder="Your password" value={form.password} onChange={e=>s('password',e.target.value)}
@@ -114,6 +118,7 @@ export default function Login() {
           <div className="divider" style={{ margin:'24px 0' }}/>
           <p style={{ textAlign:'center',fontSize:'0.875rem',color:'#8694aa' }}>
             No account?{' '}<Link to="/register" style={{ color:'#d4a843',textDecoration:'none',fontWeight:700 }}>Create one free</Link>
+            <span style={{ display:'block', marginTop:12 }}><Link to="/verify-email" style={{ color:'#9a742b',textDecoration:'none',fontWeight:600,fontSize:'.8rem' }}>Need a new verification email?</Link></span>
           </p>
         </motion.div>
       </div>
