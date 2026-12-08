@@ -1,4 +1,4 @@
-# EstateX production foundation
+# EstateX production setup and database migrations
 
 ## Required environment variables
 
@@ -9,21 +9,78 @@ Set these in the backend hosting provider:
 - `DATABASE_URL`: persistent PostgreSQL connection string. Do not use SQLite for a deployed multi-user service.
 - `FRONTEND_ORIGINS`: comma-separated exact frontend origins.
 
-The API intentionally refuses to start on Render if a required secret/database URL is missing or if the configured database is SQLite. Configure the database URL before deploying this branch.
+The API intentionally refuses to start on Render if a required secret/database URL is missing or if the configured database is SQLite. Configure the database URL before deploying.
 
 ## Local setup
 
-1. Create a virtual environment.
+1. Create and activate a Python virtual environment.
 2. Install dependencies with `pip install -r requirements.txt`.
 3. Copy `.env.example` to `.env` and set local values.
-4. Run the backend with `python run.py`.
+4. Initialize an empty local database with `flask --app run:app db upgrade`.
+5. Start the API with `python run.py`.
+
+## Migration workflow
+
+Run these commands from the `backend/` directory:
+
+- Check current revision: `flask --app run:app db current`
+- View migration history: `flask --app run:app db history`
+- Apply pending migrations: `flask --app run:app db upgrade`
+- Generate a new migration after changing models: `flask --app run:app db migrate -m "describe schema change"`
+- Review the generated migration carefully before committing it.
+
+The application no longer calls `db.create_all()` during server startup. Schema changes must be applied explicitly through versioned migrations.
+
+## Existing database adoption — read before deploying
+
+The first revision, `0001_initial_schema`, is a baseline matching the legacy tables previously created by `db.create_all()`. It creates tables only for a new empty database.
+
+For an existing EstateX database that already has the legacy tables:
+
+1. Take a verified backup and test restoring it.
+2. Confirm the database has all four expected tables: `users`, `properties`, `saved_properties`, and `reviews`.
+3. Compare every existing column and foreign key against `backend/app/models.py` and the baseline migration. Do not stamp if the schema differs.
+4. Check for duplicate save/review pairs using the queries below.
+5. Only after that inspection, mark the baseline as already present: `flask --app run:app db stamp 0001_initial_schema`.
+6. Apply the next revision: `flask --app run:app db upgrade`.
+
+Do not run `db stamp` against an empty database. Do not delete, recreate, or blindly stamp a production database. If the existing schema differs from the baseline, stop and write a tailored migration after taking a backup.
+
+### Duplicate preflight queries
+
+Run these read-only queries before applying revision `0002_unique_user_property`:
+
+```sql
+SELECT user_id, property_id, COUNT(*)
+FROM saved_properties
+GROUP BY user_id, property_id
+HAVING COUNT(*) > 1;
+
+SELECT user_id, property_id, COUNT(*)
+FROM reviews
+GROUP BY user_id, property_id
+HAVING COUNT(*) > 1;
+```
+
+If either query returns rows, resolve duplicates according to a reviewed data-retention rule before retrying the migration. The migration deliberately stops rather than deleting records automatically.
+
+## Deployment order
+
+1. Provision persistent PostgreSQL and configure secrets plus exact frontend origins.
+2. Back up the current database (if any) and verify the restore procedure.
+3. Apply or baseline migrations using the correct procedure above.
+4. Deploy the application code.
+5. Verify `/api/health` returns HTTP 200 and exercise signup, login, listing, save, and review flows against the deployed service.
+
+Do not merge or declare production readiness based only on a successful build. A live deployment and real workflow verification are still required.
 
 ## Verification
 
-Run `pytest -q tests` from the backend directory, then run `python -m compileall -q app run.py`.
+From `backend/` run:
+
+```bash
+python -m compileall -q app run.py migrations
+pytest -q tests
+```
 
 The health endpoint `/api/health` checks database connectivity and returns HTTP 503 if the database cannot be reached. It does not expose connection strings or exception details.
-
-## Important deployment note
-
-The current schema is still initialized by the legacy `db.create_all()` call in `run.py`. That is suitable only for a new empty development database; it is not a schema migration strategy. Before deploying schema changes to an existing production database, add and apply versioned migrations. Do not delete or recreate a production database to resolve schema drift.
