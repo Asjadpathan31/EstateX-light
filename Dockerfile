@@ -1,0 +1,25 @@
+FROM node:20-alpine AS frontend-build
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm install
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.11-slim AS runtime
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    FRONTEND_DIST=/app/frontend/dist
+
+WORKDIR /app
+COPY backend/requirements.txt /app/backend/requirements.txt
+RUN pip install --no-cache-dir -r /app/backend/requirements.txt
+
+COPY backend/ /app/backend/
+COPY --from=frontend-build /app/frontend/dist /app/frontend/dist
+
+RUN useradd --create-home --shell /usr/sbin/nologin estatex \
+    && chown -R estatex:estatex /app
+USER estatex
+
+WORKDIR /app/backend
+CMD ["gunicorn", "--bind", "0.0.0.0:10000", "run:app"]
