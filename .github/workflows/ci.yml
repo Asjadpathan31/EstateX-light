@@ -79,6 +79,9 @@ jobs:
         run: |
           npm audit --json > /tmp/estatex-npm-audit.json || true
           node -e 'const a=require("/tmp/estatex-npm-audit.json"); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, advisories:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))},null,2))'
+      - name: Enforce frontend dependency audit
+        working-directory: frontend
+        run: npm audit --audit-level=moderate
       - run: npm run build
         working-directory: frontend
       - name: Build unified deployment image
