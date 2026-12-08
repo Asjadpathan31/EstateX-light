@@ -23,7 +23,7 @@ def report_property(property_id):
         return jsonify({"message": "A JSON object is required"}), 400
     reason = data.get("reason")
     details = data.get("details", "")
-    if reason not in ALLOWED_REASONS:
+    if not isinstance(reason, str) or reason not in ALLOWED_REASONS:
         return jsonify({"message": "Choose a valid report reason"}), 400
     if not isinstance(details, str) or len(details.strip()) > 1000:
         return jsonify({"message": "Details must be text up to 1,000 characters"}), 400
