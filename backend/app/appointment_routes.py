@@ -25,7 +25,7 @@ def _parse_future_datetime(value):
 
 
 def _has_seller_conflict(seller_id, when, exclude_id=None):
-    start, end = when - timedelta(minutes=60), when + timedelta(minutes=60)
+    start, end = when - timedelta(minutes=30), when + timedelta(minutes=30)
     query = PropertyAppointment.query.filter(
         PropertyAppointment.seller_id == seller_id,
         PropertyAppointment.status == "accepted",
@@ -116,6 +116,8 @@ def update_appointment(appointment_id):
                 return jsonify({"message": "You already have an accepted visit within one hour of that time"}), 409
             appointment.proposed_at = proposed_at
             appointment.status = "reschedule_proposed"
+        elif action == "cancel":
+            return jsonify({"message": "Only the buyer can cancel a visit request"}), 403
         else:
             return jsonify({"message": "Action must be accept, reject, or propose_reschedule"}), 400
     elif user_id == appointment.buyer_id:
