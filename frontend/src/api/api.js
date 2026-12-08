@@ -43,7 +43,7 @@ API.interceptors.response.use(
   async (error) => {
     const original = error.config
     const url = original?.url || ''
-    const isAuthEndpoint = ['/auth/login', '/auth/signup', '/auth/refresh', '/auth/logout'].some(path => url.includes(path))
+    const isAuthEndpoint = ['/auth/login', '/auth/signup', '/auth/refresh', '/auth/logout', '/auth/verify-email', '/auth/resend-verification', '/auth/forgot-password', '/auth/reset-password'].some(path => url.includes(path))
     const isSessionProbe = url.includes('/auth/me')
     const shouldRedirect = !isSessionProbe
       && window.location.pathname !== '/login'
