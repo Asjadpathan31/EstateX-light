@@ -16,6 +16,7 @@ on:
       - "frontend/**"
       - "render.yaml"
       - "Dockerfile"
+      - ".dockerignore"
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
