@@ -142,3 +142,10 @@ Apply migration `0007_property_appointments` before using visit scheduling.
 - Accepted visits for the same seller cannot be scheduled within 30 minutes of each other. A reschedule proposal is not final until the buyer accepts it.
 
 The property detail page includes a visit request form. The user dashboard includes received/sent visit management. Email, SMS, calendar integration, and automated reminders are not implemented; both parties must check the dashboard for updates.
+
+
+## Property image metadata validation
+
+Property create/update requests accept up to 10 image URLs. Each URL must be a syntactically valid HTTPS URL with a hostname and without embedded credentials; each URL is limited to 2,048 characters. Amenities are limited to 30 text values of up to 80 characters each. These checks prevent malformed or unsafe URL schemes from being stored in public listing payloads.
+
+The current listing form still accepts externally hosted HTTPS image URLs; direct binary uploads, image transformation, malware scanning, and managed cloud object storage are not implemented. Do not treat this as a production image-upload system. Configure and test a storage provider before enabling direct uploads.
