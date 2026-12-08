@@ -6,12 +6,15 @@ from flask_jwt_extended import JWTManager
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 from flask_migrate import Migrate
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from .config import Config
 
 db = SQLAlchemy()
 jwt = JWTManager()
 bcrypt = Bcrypt()
 migrate = Migrate()
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
 
 
 def create_app(test_config=None):
@@ -41,6 +44,7 @@ def create_app(test_config=None):
 
     db.init_app(app)
     migrate.init_app(app, db, compare_type=True)
+    limiter.init_app(app, storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://'), headers_enabled=True)
     jwt.init_app(app)
     bcrypt.init_app(app)
 
