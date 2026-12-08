@@ -44,7 +44,7 @@ def update_report(report_id):
     admin = _require_admin()
     if not admin:
         return jsonify({"message": "Admin access required"}), 403
-    report = PropertyReport.query.get_or_404(report_id)
+    report = db.get_or_404(PropertyReport, report_id)
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or data.get("status") not in ("reviewed", "dismissed"):
         return jsonify({"message": "Status must be reviewed or dismissed"}), 400
@@ -65,7 +65,7 @@ def moderate_property(property_id):
     admin = _require_admin()
     if not admin:
         return jsonify({"message": "Admin access required"}), 403
-    listing = Property.query.get_or_404(property_id)
+    listing = db.get_or_404(Property, property_id)
     data = request.get_json(silent=True)
     allowed = {"is_available", "is_verified", "is_featured"}
     if not isinstance(data, dict) or not data or set(data) - allowed:
