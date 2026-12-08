@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from .models import Property, SavedProperty
 from . import db
 import json
+from urllib.parse import urlsplit
 
 property_bp = Blueprint("property", __name__)
 
@@ -53,9 +54,28 @@ def _validate_property(data, partial=False):
                 raise ValueError()
         except (TypeError, ValueError):
             errors["area_sqft"] = "Must be a positive number"
-    for field in ("images", "amenities"):
-        if field in data and (not isinstance(data[field], list) or len(data[field]) > 30):
-            errors[field] = "Must be a list with at most 30 items"
+    if "images" in data:
+        images = data["images"]
+        if not isinstance(images, list) or len(images) > 10:
+            errors["images"] = "Must be a list with at most 10 image URLs"
+        else:
+            for index, value in enumerate(images):
+                if not isinstance(value, str) or len(value) > 2048:
+                    errors["images"] = "Each image must be a valid HTTPS URL up to 2,048 characters"
+                    break
+                try:
+                    parsed = urlsplit(value.strip())
+                    if (parsed.scheme != "https" or not parsed.hostname
+                            or parsed.username or parsed.password):
+                        raise ValueError()
+                except ValueError:
+                    errors["images"] = "Each image must be a valid HTTPS URL"
+                    break
+    if "amenities" in data:
+        amenities = data["amenities"]
+        if (not isinstance(amenities, list) or len(amenities) > 30
+                or any(not isinstance(item, str) or not item.strip() or len(item) > 80 for item in amenities)):
+            errors["amenities"] = "Must be a list of up to 30 text items (80 characters each)"
     if "listing_type" in data and data["listing_type"] not in ("sell", "rent"):
         errors["listing_type"] = "Must be sell or rent"
     return errors
