@@ -11,7 +11,7 @@ const API = axios.create({
 
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
@@ -28,6 +28,7 @@ API.interceptors.response.use(
             headers: { Authorization: `Bearer ${refreshToken}` },
           })
           localStorage.setItem('token', response.data.access_token)
+          if (response.data.refresh_token) localStorage.setItem('refresh_token', response.data.refresh_token)
           original.headers = original.headers || {}
           original.headers.Authorization = `Bearer ${response.data.access_token}`
           return API(original)
