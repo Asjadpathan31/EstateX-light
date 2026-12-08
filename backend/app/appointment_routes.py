@@ -122,6 +122,7 @@ def update_appointment(appointment_id):
                 db.session.rollback()
                 return jsonify({"message": "Unable to reserve the seller schedule; retry the request"}), 409
             if _has_seller_conflict(appointment.seller_id, appointment.scheduled_at, appointment.id):
+                db.session.rollback()
                 return jsonify({"message": "You already have an accepted visit within one hour of this time"}), 409
             appointment.status = "accepted"
         elif action == "reject":
@@ -147,6 +148,7 @@ def update_appointment(appointment_id):
                 db.session.rollback()
                 return jsonify({"message": "Unable to reserve the seller schedule; retry the request"}), 409
             if _has_seller_conflict(appointment.seller_id, appointment.proposed_at, appointment.id):
+                db.session.rollback()
                 return jsonify({"message": "That proposed time is no longer available"}), 409
             appointment.scheduled_at = appointment.proposed_at
             appointment.proposed_at = None
