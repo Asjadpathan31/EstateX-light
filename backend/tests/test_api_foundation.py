@@ -510,3 +510,39 @@ def test_appointment_conflict_includes_exactly_30_minute_boundary(client, app):
         assert _has_seller_conflict(seller.id, accepted_time + timedelta(minutes=30))
         assert _has_seller_conflict(seller.id, accepted_time - timedelta(minutes=30))
         assert not _has_seller_conflict(seller.id, accepted_time + timedelta(minutes=30, seconds=1))
+
+
+
+def test_admin_moderation_requires_admin_and_writes_audit_log(client, app):
+    from app import db
+    from app.models import User
+
+    admin_token = _create_user(client, "moderation-admin@example.com")
+    seller_token = _create_user(client, "moderation-seller@example.com")
+    property_id = _create_property(client, seller_token).get_json()["property"]["id"]
+
+    denied = client.get("/api/admin/reports", headers={
+        "Authorization": f"Bearer {seller_token}",
+    })
+    assert denied.status_code == 403
+
+    with app.app_context():
+        admin = User.query.filter_by(email="moderation-admin@example.com").first()
+        admin.role = "admin"
+        db.session.commit()
+
+    updated = client.patch(f"/api/admin/properties/{property_id}/moderation", headers={
+        "Authorization": f"Bearer {admin_token}",
+    }, json={"is_featured": True})
+    assert updated.status_code == 200
+    assert updated.get_json()["property"]["is_featured"] is True
+
+    history = client.get("/api/admin/audit-logs", headers={
+        "Authorization": f"Bearer {admin_token}",
+    })
+    assert history.status_code == 200
+    assert history.get_json()["total"] == 1
+    entry = history.get_json()["logs"][0]
+    assert entry["action"] == "property_moderated"
+    assert entry["before"] == {"is_featured": False}
+    assert entry["after"] == {"is_featured": True}
