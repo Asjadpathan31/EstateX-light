@@ -84,7 +84,7 @@ def test_cookie_login_sets_httponly_session_and_csrf_protects_writes(cookie_clie
     assert with_csrf.status_code == 400
 
 
-def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
+def test_cookie_refresh_rotates_token_and_logout_revokes_both_session_tokens(cookie_client):
     signup = _signup(cookie_client)
     assert signup.status_code == 201
     old_refresh = cookie_client.get_cookie("refresh_token_cookie", path="/api/auth").value
@@ -104,6 +104,8 @@ def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
     with cookie_client.application.app_context():
         assert RevokedToken.query.count() == 1
 
+    # Keep a copy of the current access JWT to simulate a stolen token.
+    access_cookie = cookie_client.get_cookie("access_token_cookie", path="/api/").value
     refresh_csrf = cookie_client.get_cookie("csrf_refresh_token").value
     logged_out = cookie_client.post(
         "/api/auth/logout",
@@ -113,6 +115,14 @@ def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
     assert logged_out.status_code == 200
     assert cookie_client.get_cookie("access_token_cookie", path="/api/") is None
     assert cookie_client.get_cookie("refresh_token_cookie", path="/api/auth") is None
+
+    with cookie_client.application.app_context():
+        assert RevokedToken.query.count() == 2
+
+    # Replaying the copied access JWT must fail even though it has not expired.
+    cookie_client.set_cookie("access_token_cookie", access_cookie, path="/api/")
+    replay = cookie_client.get("/api/auth/me")
+    assert replay.status_code == 401
 
 
 def test_cookie_cors_allows_configured_frontend_with_credentials(cookie_client):
