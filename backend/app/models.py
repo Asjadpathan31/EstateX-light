@@ -262,7 +262,7 @@ class PropertyAppointment(db.Model):
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False, index=True)
     buyer = db.relationship("User", foreign_keys=[buyer_id])
     seller = db.relationship("User", foreign_keys=[seller_id])
-    property_listing = db.relationship("Property", foreign_keys=[property_id])
+    property_listing = db.relationship("Property", foreign_keys=[property_id], overlaps="appointments,property")
 
     def to_dict(self):
         return {
