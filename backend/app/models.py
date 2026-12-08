@@ -1,6 +1,7 @@
 from . import db
 from datetime import datetime
 import json
+from sqlalchemy import UniqueConstraint
 
 
 class User(db.Model):
@@ -116,6 +117,7 @@ class Property(db.Model):
 
 class SavedProperty(db.Model):
     __tablename__ = "saved_properties"
+    __table_args__ = (UniqueConstraint("user_id", "property_id", name="uq_saved_property_user_property"),)
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False)
@@ -124,6 +126,7 @@ class SavedProperty(db.Model):
 
 class Review(db.Model):
     __tablename__ = "reviews"
+    __table_args__ = (UniqueConstraint("user_id", "property_id", name="uq_review_user_property"),)
     id = db.Column(db.Integer, primary_key=True)
     rating = db.Column(db.Integer, nullable=False)
     comment = db.Column(db.Text, nullable=True)
