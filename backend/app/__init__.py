@@ -51,6 +51,11 @@ def create_app(test_config=None):
     migrate.init_app(app, db, compare_type=True)
     limiter.init_app(app)
     jwt.init_app(app)
+
+    @jwt.token_in_blocklist_loader
+    def is_token_revoked(jwt_header, jwt_payload):
+        from .models import RevokedToken
+        return RevokedToken.query.filter_by(jti=jwt_payload["jti"]).first() is not None
     bcrypt.init_app(app)
 
     from . import models
