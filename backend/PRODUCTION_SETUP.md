@@ -8,6 +8,10 @@ Set these in the backend hosting provider:
 - `JWT_SECRET_KEY`: a separate unique random secret.
 - `DATABASE_URL`: persistent PostgreSQL connection string. Do not use SQLite for a deployed multi-user service.
 - `FRONTEND_ORIGINS`: comma-separated exact frontend origins.
+- `FRONTEND_BASE_URL`: canonical frontend origin used to build verification and password-reset links (no trailing slash required).
+- `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`: SMTP delivery settings. Use a provider app password/API-backed SMTP credential, never a personal account password.
+- `MAIL_USE_TLS`: defaults to `true`; use an SMTP submission endpoint that supports STARTTLS (typically port 587).
+- `MAIL_TIMEOUT`: SMTP connection timeout in seconds; defaults to 10.
 
 The API intentionally refuses to start on Render if a required secret/database URL is missing or if the configured database is SQLite. Configure the database URL before deploying.
 
@@ -124,6 +128,22 @@ The root-level `Dockerfile` builds the frontend in a Node stage, installs the Py
 The existing Render static site `estatex-light` is retained in `render.yaml` as a legacy resource during migration so a Blueprint sync does not remove it prematurely. It is not the canonical login-capable app because it remains on a separate `onrender.com` site. Keep it until the unified web service has been deployed and verified in a real browser; only then should the legacy static site be deliberately retired.
 
 Cookie-session regression tests run with CSRF enabled in `backend/tests/test_cookie_auth.py`. The rest of the API regression suite retains an explicit header-token test configuration; that compatibility mode is not the production browser configuration.
+
+## Email verification and password recovery
+
+Migration `0010_account_action_tokens` creates hashed, expiring, single-use account-action tokens. Apply it before deploying the auth changes.
+
+- New signups are created as unverified and receive a verification link by email. They cannot sign in until verification succeeds.
+- Existing accounts are marked verified by migration 0010 to avoid locking out users created before verification enforcement.
+- `POST /api/auth/resend-verification` sends a fresh verification link when needed. The response does not disclose whether an email is registered.
+- `POST /api/auth/verify-email` consumes a verification token exactly once.
+- `POST /api/auth/forgot-password` sends a reset link when an account exists; its response is identical for known and unknown addresses.
+- `POST /api/auth/reset-password` consumes a password-reset token exactly once, enforces the existing password policy, and increments the account token version to invalidate all previous sessions.
+- Verification tokens expire after 60 minutes; password-reset tokens expire after 30 minutes. Only token hashes are stored in PostgreSQL.
+- Configure SMTP and `FRONTEND_BASE_URL` before enabling signup in production. If signup email delivery is unavailable, account creation is rolled back and the endpoint returns a temporary service error.
+
+The frontend must provide routes at `/verify-email` and `/reset-password` that read the `token` query parameter and submit it to the matching API endpoint. Do not put raw action tokens in analytics, logs, or client-side persistent storage.
+
 
 ## Refresh-token security
 
