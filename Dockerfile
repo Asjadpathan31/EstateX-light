@@ -1,7 +1,9 @@
 FROM node:20-slim AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
-RUN npm install --include=optional
+RUN npm install --include=optional \
+    && ROLLUP_VERSION="$(node -p "require('./node_modules/rollup/package.json').version")" \
+    && npm install --no-save --package-lock=false "@rollup/rollup-linux-x64-gnu@${ROLLUP_VERSION}"
 COPY frontend/ ./
 RUN npm run build
 
