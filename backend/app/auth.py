@@ -1,8 +1,9 @@
 from flask import Blueprint, request, jsonify, current_app
-from . import db
+from . import db, bcrypt, limiter
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
+    decode_token,
     jwt_required,
     get_jwt_identity,
     get_jwt,
@@ -14,7 +15,6 @@ from flask_jwt_extended import (
 from sqlalchemy.exc import IntegrityError
 from .models import User, RevokedToken
 from .passwords import password_validation_error, verify_password_hash
-from . import db, bcrypt, limiter
 
 auth = Blueprint("auth", __name__)
 
@@ -129,10 +129,30 @@ def refresh():
 @auth.route("/logout", methods=["POST"])
 @jwt_required(refresh=True)
 def logout():
-    claims = get_jwt()
+    user_id = int(get_jwt_identity())
+    refresh_claims = get_jwt()
     db.session.add(RevokedToken(
-        jti=claims["jti"], token_type="refresh", user_id=int(get_jwt_identity())
+        jti=refresh_claims["jti"], token_type="refresh", user_id=user_id
     ))
+
+    # Clearing a browser cookie is not enough: a copied access JWT would
+    # otherwise remain usable until expiry. Revoke the matching access token
+    # in the same transaction as the refresh token.
+    access_cookie = request.cookies.get(current_app.config["JWT_ACCESS_COOKIE_NAME"])
+    if access_cookie:
+        try:
+            access_claims = decode_token(access_cookie)
+            if (
+                access_claims.get("type") == "access"
+                and access_claims.get("sub") == str(user_id)
+            ):
+                db.session.add(RevokedToken(
+                    jti=access_claims["jti"], token_type="access", user_id=user_id
+                ))
+        except Exception:
+            # An expired or malformed access cookie must not prevent logout.
+            pass
+
     try:
         db.session.commit()
     except IntegrityError:
