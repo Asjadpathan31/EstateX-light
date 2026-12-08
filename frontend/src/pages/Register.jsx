@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
 const RULES = [
-  { l:'At least 6 characters', t:v=>v.length>=6 },
+  { l:'At least 8 characters', t:v=>v.length>=8 },
   { l:'Contains a number',     t:v=>/\d/.test(v) },
   { l:'Contains a letter',     t:v=>/[a-zA-Z]/.test(v) },
 ]
@@ -24,7 +24,7 @@ export default function Register() {
     const e = {}
     if (!form.username.trim()||form.username.length<3) e.username='Name must be at least 3 chars'
     if (!form.email||!/\S+@\S+\.\S+/.test(form.email)) e.email='Enter a valid email'
-    if (form.password.length<6) e.password='Password too short'
+    if (form.password.length<8) e.password='Password must be at least 8 characters'
     if (form.password!==form.confirm) e.confirm='Passwords do not match'
     setErr(e); return !Object.keys(e).length
   }
@@ -56,9 +56,9 @@ export default function Register() {
           <span className="font-display" style={{ fontSize:'1.5rem',fontWeight:700,color:'#fff' }}>Estate<span style={{color:'#d4a843'}}>X</span></span>
         </Link>
         <div style={{ position:'relative',zIndex:1,display:'flex',flexDirection:'column',gap:12 }}>
-          {[['🔒','Bank-Level Security','End-to-end encryption protects your data 24/7.'],
-            ['✅','Verified Listings','All properties undergo strict manual verification.'],
-            ['⚡','List in 5 Minutes','Simple wizard to post your property instantly.']
+          {[['🏡','Explore Properties','Browse available property listings and compare details.'],
+            ['❤️','Save Favourites','Keep properties you like in your account shortlist.'],
+            ['📋','Manage Listings','Create and manage your own property listings.']
           ].map(([e,t,d]) => (
             <div key={t} style={{ display:'flex',gap:14,alignItems:'flex-start',padding:'14px 16px',borderRadius:14,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.09)' }}>
               <span style={{ fontSize:'1.3rem',flexShrink:0 }}>{e}</span>
@@ -69,7 +69,7 @@ export default function Register() {
             </div>
           ))}
         </div>
-        <p style={{ fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',position:'relative',zIndex:1 }}>Trusted by 8,500+ families across India</p>
+        <p style={{ fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',position:'relative',zIndex:1 }}>Find a place that feels like yours.</p>
         <style>{`.left-p{display:flex!important}@media(max-width:900px){.left-p{display:none!important}}`}</style>
       </motion.div>
 
