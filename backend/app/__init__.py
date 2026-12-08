@@ -5,11 +5,13 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_jwt_extended import JWTManager
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
+from flask_migrate import Migrate
 from .config import Config
 
 db = SQLAlchemy()
 jwt = JWTManager()
 bcrypt = Bcrypt()
+migrate = Migrate()
 
 
 def create_app(test_config=None):
@@ -38,6 +40,7 @@ def create_app(test_config=None):
     CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
 
     db.init_app(app)
+    migrate.init_app(app, db, compare_type=True)
     jwt.init_app(app)
     bcrypt.init_app(app)
 
