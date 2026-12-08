@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
 from .models import Property, SavedProperty
-from . import db
+from . import db, limiter
 import json
 import math
 from urllib.parse import urlsplit
@@ -162,6 +162,7 @@ def get_one(id):
 
 @property_bp.route("/add", methods=["POST"])
 @jwt_required()
+@limiter.limit("5 per hour")
 def add_property():
     data = _json_object()
     if data is None:
@@ -200,6 +201,7 @@ def add_property():
 
 @property_bp.route("/update/<int:id>", methods=["PUT"])
 @jwt_required()
+@limiter.limit("10 per hour")
 def update_property(id):
     user_id = int(get_jwt_identity())
     prop = db.get_or_404(Property, id)
@@ -234,6 +236,7 @@ def update_property(id):
 
 @property_bp.route("/delete/<int:id>", methods=["DELETE"])
 @jwt_required()
+@limiter.limit("10 per hour")
 def delete_property(id):
     user_id = int(get_jwt_identity())
     prop = db.get_or_404(Property, id)
@@ -246,6 +249,7 @@ def delete_property(id):
 
 @property_bp.route("/save/<int:id>", methods=["POST"])
 @jwt_required()
+@limiter.limit("30 per minute")
 def toggle_save(id):
     prop = Property.query.filter_by(id=id, is_available=True).first_or_404()
     user_id = int(get_jwt_identity())
