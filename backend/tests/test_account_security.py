@@ -90,6 +90,7 @@ def test_password_reset_is_single_use_and_invalidates_old_password(verification_
         "email": "verified@example.com", "password": "strong-pass-123"
     })
     assert old_login.status_code == 200
+    old_access_token = old_login.get_json()["access_token"]
 
     requested = client.post("/api/auth/forgot-password", json={"email": "verified@example.com"})
     assert requested.status_code == 200
@@ -105,6 +106,12 @@ def test_password_reset_is_single_use_and_invalidates_old_password(verification_
     with app.app_context():
         user = User.query.filter_by(email="verified@example.com").one()
         assert user.auth_token_version == 1
+
+    stale_session = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {old_access_token}"},
+    )
+    assert stale_session.status_code == 401
 
     old_password_login = client.post("/api/auth/login", json={
         "email": "verified@example.com", "password": "strong-pass-123"
