@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
+from app import db
+from app.models import User
+
 
 def _register(client, email):
     response = client.post("/api/auth/signup", json={
@@ -145,11 +148,17 @@ def test_seller_cannot_accept_visits_within_30_minute_conflict_window(client):
         "Authorization": f"Bearer {seller}",
     }, json={"action": "accept"})
     assert first_accept.status_code == 200
+    seller_user = User.query.filter_by(email="visit-conflict-seller@example.com").first()
+    db.session.refresh(seller_user)
+    assert seller_user.appointment_lock_version == 1
 
     conflicting_accept = client.patch(f"/api/appointments/{second_id}", headers={
         "Authorization": f"Bearer {seller}",
     }, json={"action": "accept"})
     assert conflicting_accept.status_code == 409
+    db.session.refresh(seller_user)
+    # The rejected conflict must roll back its lock-version update.
+    assert seller_user.appointment_lock_version == 1
 
 
 def test_buyer_cannot_accept_proposal_after_another_visit_takes_that_slot(client):
