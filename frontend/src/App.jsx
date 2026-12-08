@@ -10,6 +10,7 @@ import Properties from './pages/Properties'
 import PropertyDetail from './pages/PropertyDetail'
 import AddProperty from './pages/AddProperty'
 import Dashboard from './pages/Dashboard'
+import AdminDashboard from './pages/AdminDashboard'
 
 function Loader() {
   return (
@@ -29,6 +30,12 @@ function Protected({ children }) {
   return user ? children : <Navigate to="/login" replace />
 }
 
+function AdminProtected({ children }) {
+  const { user, loading } = useAuth()
+  if (loading) return <Loader />
+  return user?.role === 'admin' ? children : <Navigate to="/dashboard" replace />
+}
+
 function AppRoutes() {
   return (
     <>
@@ -42,6 +49,7 @@ function AppRoutes() {
         <Route path="/properties/:id" element={<PropertyDetail />} />
         <Route path="/add-property"   element={<Protected><AddProperty /></Protected>} />
         <Route path="/dashboard"      element={<Protected><Dashboard /></Protected>} />
+        <Route path="/admin"           element={<Protected><AdminProtected><AdminDashboard /></AdminProtected></Protected>} />
         <Route path="*"               element={<Navigate to="/" replace />} />
       </Routes>
       <Footer />
