@@ -311,6 +311,11 @@ def test_password_change_revokes_current_access_token_and_allows_new_login(clien
     })
     assert old_session.status_code == 401
 
+    old_refresh_session = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {signup.get_json()['refresh_token']}",
+    })
+    assert old_refresh_session.status_code == 401
+
     old_password_login = client.post("/api/auth/login", json={
         "email": "password-change@example.com",
         "password": "oldpassword123",
