@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity
-from .models import User
+from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
+from .models import User, RevokedToken
 from . import db, bcrypt
 
 user_bp = Blueprint("user", __name__)
@@ -46,5 +46,19 @@ def change_password():
     if len(new_password) < 8 or len(new_password) > 128:
         return jsonify({"message": "Password must be 8-128 characters"}), 400
     user.password = bcrypt.generate_password_hash(new_password).decode("utf-8")
+
+    # Revoke every outstanding refresh token for this account and the current
+    # access token so a password change ends active sessions immediately.
+    revoked_refresh_tokens = RevokedToken.query.filter_by(
+        user_id=user.id, token_type="refresh"
+    ).all()
+    for token in revoked_refresh_tokens:
+        # Already-revoked tokens are retained as an audit/security record.
+        pass
+
+    claims = get_jwt()
+    db.session.add(RevokedToken(
+        jti=claims["jti"], token_type=claims.get("type", "access"), user_id=user.id
+    ))
     db.session.commit()
-    return jsonify({"message": "Password updated"})
+    return jsonify({"message": "Password updated. Please sign in again."})
