@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import { ShieldCheck, Flag, Eye, EyeOff, CheckCircle, XCircle, RefreshCw } from 'lucide-react'
+import API from '../api/api'
+import toast from 'react-hot-toast'
+
+const panel = { background: '#fff', border: '1px solid #e8edf4', borderRadius: 18, padding: 20 }
+const button = { border: '1px solid #e4e8f0', borderRadius: 10, padding: '9px 12px', cursor: 'pointer', background: '#fff', color: '#334155', fontWeight: 600 }
+
+export default function AdminDashboard() {
+  const [status, setStatus] = useState('open')
+  const [data, setData] = useState({ reports: [], total: 0, pages: 1 })
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(null)
+
+  const loadReports = useCallback(async () => {
+    setLoading(true)
+    try {
+      const response = await API.get('/admin/reports', { params: { status, page, per_page: 25 } })
+      setData(response.data)
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not load moderation reports')
+    } finally {
+      setLoading(false)
+    }
+  }, [status, page])
+
+  useEffect(() => { loadReports() }, [loadReports])
+
+  const updateReport = async (id, nextStatus) => {
+    setBusy(id)
+    try {
+      await API.patch(`/admin/reports/${id}`, { status: nextStatus })
+      toast.success(nextStatus === 'reviewed' ? 'Report marked as reviewed' : 'Report dismissed')
+      await loadReports()
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not update report')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const moderateListing = async (id, values) => {
+    setBusy(id)
+    try {
+      await API.patch(`/admin/properties/${id}/moderation`, values)
+      toast.success('Listing moderation updated')
+      await loadReports()
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not update listing')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <main style={{ minHeight: '100vh', background: '#f7f8fc', padding: '104px 20px 60px' }}>
+      <div style={{ maxWidth: 1180, margin: '0 auto' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16, marginBottom: 26 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#b78b27', fontWeight: 700, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase' }}>
+              <ShieldCheck size={17} /> EstateX control center
+            </div>
+            <h1 style={{ color: '#0a1628', fontSize: 'clamp(1.8rem,4vw,2.5rem)', margin: '8px 0 4px' }}>Admin moderation</h1>
+            <p style={{ color: '#64748b', margin: 0 }}>Review user reports and take action on property listings.</p>
+          </div>
+          <button onClick={loadReports} style={{ ...button, display: 'flex', alignItems: 'center', gap: 8 }}><RefreshCw size={15} /> Refresh</button>
+        </div>
+
+        <section style={{ ...panel, marginBottom: 18 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#0a1628', fontWeight: 700 }}><Flag size={18} color="#b78b27" /> Property reports <span style={{ color: '#64748b', fontWeight: 500 }}>({data.total})</span></div>
+            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+              {['open', 'reviewed', 'dismissed', 'all'].map(value => (
+                <button key={value} onClick={() => { setStatus(value); setPage(1) }} style={{ ...button, textTransform: 'capitalize', background: status === value ? '#0a1628' : '#fff', color: status === value ? '#fff' : '#475569', borderColor: status === value ? '#0a1628' : '#e4e8f0' }}>{value}</button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {loading ? <div style={{ ...panel, textAlign: 'center', color: '#64748b' }}>Loading reports…</div> : data.reports.length === 0 ? (
+          <div style={{ ...panel, textAlign: 'center', padding: 48 }}>
+            <CheckCircle size={34} color="#16a34a" style={{ margin: '0 auto 12px' }} />
+            <h3 style={{ color: '#0a1628', margin: '0 0 6px' }}>No reports in this view</h3>
+            <p style={{ color: '#64748b', margin: 0 }}>New property reports will appear here.</p>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gap: 14 }}>
+            {data.reports.map(report => (
+              <motion.article key={report.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={panel}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 7 }}>
+                      <strong style={{ color: '#0a1628', fontSize: 16 }}>{report.property?.title || `Property #${report.property?.id}`}</strong>
+                      <span style={{ background: '#f1f5f9', borderRadius: 20, padding: '4px 9px', color: '#475569', fontSize: 12, textTransform: 'capitalize' }}>{report.status}</span>
+                      <span style={{ color: '#b45309', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>{report.reason.replaceAll('_', ' ')}</span>
+                    </div>
+                    <p style={{ margin: '0 0 6px', color: '#64748b', fontSize: 13 }}>Reported by {report.reporter?.username} · {report.property?.city || 'Location unavailable'} · {new Date(report.created_at).toLocaleString()}</p>
+                    {report.details && <p style={{ color: '#334155', margin: '10px 0', lineHeight: 1.6 }}>{report.details}</p>}
+                    <p style={{ color: '#64748b', fontSize: 13, margin: '8px 0 0' }}>Listing state: {report.property?.is_available ? 'Available' : 'Hidden'} · {report.property?.is_verified ? 'Verified' : 'Not verified'} · {report.property?.is_featured ? 'Featured' : 'Not featured'}</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                    <button disabled={busy === report.id} onClick={() => moderateListing(report.property.id, { is_available: !report.property.is_available })} style={button}>
+                      {report.property.is_available ? <><EyeOff size={14} /> Hide listing</> : <><Eye size={14} /> Restore listing</>}
+                    </button>
+                    <button disabled={busy === report.id} onClick={() => moderateListing(report.property.id, { is_verified: !report.property.is_verified })} style={button}>
+                      <ShieldCheck size={14} /> {report.property.is_verified ? 'Unverify' : 'Verify'}
+                    </button>
+                    {report.status === 'open' && <>
+                      <button disabled={busy === report.id} onClick={() => updateReport(report.id, 'reviewed')} style={{ ...button, background: '#ecfdf5', borderColor: '#bbf7d0', color: '#166534' }}><CheckCircle size={14} /> Reviewed</button>
+                      <button disabled={busy === report.id} onClick={() => updateReport(report.id, 'dismissed')} style={{ ...button, background: '#fff1f2', borderColor: '#fecdd3', color: '#9f1239' }}><XCircle size={14} /> Dismiss</button>
+                    </>}
+                  </div>
+                </div>
+              </motion.article>
+            ))}
+          </div>
+        )}
+
+        {data.pages > 1 && <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 22 }}>
+          <button disabled={page <= 1} onClick={() => setPage(value => value - 1)} style={button}>Previous</button>
+          <span style={{ color: '#64748b', fontSize: 13 }}>Page {page} of {data.pages}</span>
+          <button disabled={page >= data.pages} onClick={() => setPage(value => value + 1)} style={button}>Next</button>
+        </div>}
+      </div>
+    </main>
+  )
+}
