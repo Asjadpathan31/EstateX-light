@@ -90,3 +90,31 @@ def test_listing_owner_cannot_report_own_property(client):
         "Authorization": f"Bearer {owner['access_token']}",
     }, json={"reason": "spam"})
     assert response.status_code == 403
+
+def test_admin_moderation_writes_audit_log(client, app):
+    owner = _create_user(client, "audit-owner@example.com")
+    admin = _create_user(client, "audit-admin@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+
+    from app import db
+    from app.models import User
+    with app.app_context():
+        user = User.query.filter_by(email="audit-admin@example.com").first()
+        user.role = "admin"
+        db.session.commit()
+
+    headers = {"Authorization": f"Bearer {admin['access_token']}"}
+    response = client.patch(
+        f"/api/admin/properties/{listing_id}/moderation",
+        headers=headers,
+        json={"is_verified": True},
+    )
+    assert response.status_code == 200
+
+    logs = client.get("/api/admin/audit-logs", headers=headers)
+    assert logs.status_code == 200
+    payload = logs.get_json()
+    assert payload["total"] == 1
+    assert payload["logs"][0]["action"] == "property_moderated"
+    assert payload["logs"][0]["before"]["is_verified"] is False
+    assert payload["logs"][0]["after"]["is_verified"] is True
