@@ -5,6 +5,7 @@ from flask_jwt_extended import (
     jwt_required,
     get_jwt_identity,
     get_jwt,
+    get_csrf_token,
     set_access_cookies,
     set_refresh_cookies,
     unset_jwt_cookies,
@@ -22,21 +23,25 @@ def _payload():
 
 
 def _session_response(payload, access_token=None, refresh_token=None, status=200):
-    response = jsonify(payload)
+    response_payload = dict(payload)
+    response = jsonify(response_payload)
     if access_token and refresh_token:
-        set_access_cookies(response, access_token)
-        set_refresh_cookies(response, refresh_token)
+        # CSRF values are not authentication credentials. Returning them in the
+        # credentialed API response lets a separate frontend origin keep them
+        # in memory without exposing HttpOnly JWT cookies or widening cookie
+        # scope to every subdomain of the hosting provider.
+        response_payload["csrf_access_token"] = get_csrf_token(access_token)
+        response_payload["csrf_refresh_token"] = get_csrf_token(refresh_token)
 
-        # Preserve header-token response compatibility only for isolated legacy
-        # tests/clients explicitly configured to use Authorization headers.
-        # The default and production configuration is cookie-only.
+        # Preserve bearer-token response compatibility only for isolated
+        # legacy tests/clients explicitly configured to use Authorization.
         if "headers" in current_app.config.get("JWT_TOKEN_LOCATION", []):
-            response_payload = dict(payload)
             response_payload["access_token"] = access_token
             response_payload["refresh_token"] = refresh_token
-            response = jsonify(response_payload)
-            set_access_cookies(response, access_token)
-            set_refresh_cookies(response, refresh_token)
+
+        response = jsonify(response_payload)
+        set_access_cookies(response, access_token)
+        set_refresh_cookies(response, refresh_token)
     return response, status
 
 
@@ -131,6 +136,31 @@ def logout():
         return jsonify({"message": "Refresh token has already been used"}), 401
     response = jsonify({"message": "Logged out successfully"})
     unset_jwt_cookies(response)
+    return response
+
+
+@auth.route("/csrf", methods=["GET"])
+def csrf_bootstrap():
+    # CSRF values are safe to expose to the owning frontend via credentialed
+    # CORS. JWT cookies remain HttpOnly and are never returned.
+    access_cookie = request.cookies.get(current_app.config["JWT_ACCESS_COOKIE_NAME"])
+    refresh_cookie = request.cookies.get(current_app.config["JWT_REFRESH_COOKIE_NAME"])
+
+    def csrf_value(encoded_token):
+        if not encoded_token:
+            return None
+        try:
+            return get_csrf_token(encoded_token)
+        except Exception:
+            # An expired/invalid cookie must not prevent the refresh cookie
+            # from bootstrapping its own CSRF header.
+            return None
+
+    response = jsonify({
+        "csrf_access_token": csrf_value(access_cookie),
+        "csrf_refresh_token": csrf_value(refresh_cookie),
+    })
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 
