@@ -148,7 +148,7 @@ def test_duplicate_reviews_are_rejected(client):
     assert second.status_code == 409
 
 
-def test_duplicate_saves_do_not_create_multiple_rows(client, app):
+def test_save_endpoint_toggles_saved_property(client, app):
     from app.models import SavedProperty
     token = _create_user(client, "saver@example.com")
     created = _create_property(client, token)
