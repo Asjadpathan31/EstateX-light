@@ -5,18 +5,20 @@ import axios from 'axios'
 const API_BASE_RAW = import.meta.env.VITE_API_URL || '/api'
 const API_BASE = API_BASE_RAW.endsWith('/') ? API_BASE_RAW.slice(0, -1) : API_BASE_RAW
 
-function readCookie(name) {
-  if (typeof document === 'undefined') return null
-  const prefix = `${name}=`
-  const cookie = document.cookie.split('; ').find(item => item.startsWith(prefix))
-  return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null
-}
 
 function csrfTokenFor(config) {
   const url = config.url || ''
   return url.includes('/auth/refresh') || url.includes('/auth/logout')
-    ? readCookie('csrf_refresh_token')
-    : readCookie('csrf_access_token')
+    ? csrfRefreshToken
+    : csrfAccessToken
+}
+
+let csrfAccessToken = null
+let csrfRefreshToken = null
+
+export function setCsrfTokens(payload = {}) {
+  csrfAccessToken = payload.csrf_access_token || null
+  csrfRefreshToken = payload.csrf_refresh_token || null
 }
 
 let refreshPromise = null
@@ -62,7 +64,8 @@ API.interceptors.response.use(
               },
             ).finally(() => { refreshPromise = null })
           }
-          await refreshPromise
+          const refreshed = await refreshPromise
+          setCsrfTokens(refreshed.data)
           return API(original)
         } catch {
           if (shouldRedirect) window.location.assign('/login')
