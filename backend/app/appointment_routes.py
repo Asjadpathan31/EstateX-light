@@ -107,7 +107,7 @@ def received_appointments():
 @appointment_bp.route("/<int:appointment_id>", methods=["PATCH"])
 @jwt_required()
 def update_appointment(appointment_id):
-    appointment = PropertyAppointment.query.get_or_404(appointment_id)
+    appointment = db.get_or_404(PropertyAppointment, appointment_id)
     user_id = int(get_jwt_identity())
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
