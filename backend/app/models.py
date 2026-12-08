@@ -134,6 +134,9 @@ class Review(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False)
+    buyer = db.relationship("User", foreign_keys=[buyer_id])
+    seller = db.relationship("User", foreign_keys=[seller_id])
+    property_listing = db.relationship("Property", foreign_keys=[property_id])
 
     def to_dict(self):
         return {
@@ -169,5 +172,5 @@ class Inquiry(db.Model):
             "updated_at": self.updated_at.isoformat(),
             "buyer": {"id": self.buyer.id, "username": self.buyer.username},
             "seller": {"id": self.seller.id, "username": self.seller.username},
-            "property": {"id": self.property.id, "title": self.property.title},
+            "property": {"id": self.property_listing.id, "title": self.property_listing.title},
         }
