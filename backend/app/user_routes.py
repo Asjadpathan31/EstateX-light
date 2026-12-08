@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify
+from urllib.parse import urlsplit
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from .models import User, RevokedToken
 from . import db, bcrypt
@@ -20,6 +21,21 @@ def update_profile():
     for field, limit in limits.items():
         if field in data and data[field] is not None and len(data[field]) > limit:
             return jsonify({"message": f"{field} exceeds {limit} characters"}), 400
+    if "avatar" in data and data["avatar"] is not None:
+        avatar = data["avatar"].strip()
+        if avatar:
+            try:
+                parsed_avatar = urlsplit(avatar)
+                valid_avatar = (
+                    parsed_avatar.scheme == "https"
+                    and bool(parsed_avatar.hostname)
+                    and parsed_avatar.username is None
+                    and parsed_avatar.password is None
+                )
+            except ValueError:
+                valid_avatar = False
+            if not valid_avatar:
+                return jsonify({"message": "Avatar must be a valid HTTPS URL without embedded credentials"}), 400
     if "username" in data and not (data["username"] or "").strip():
         return jsonify({"message": "Name cannot be empty"}), 400
     for field in ("username", "phone", "bio", "avatar"):
