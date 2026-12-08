@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: estatex-light
+    name: estatex-light-api
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
@@ -14,6 +14,6 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: FRONTEND_ORIGINS
-        value: https://estatex-light.onrender.com
+        value: https://estatex-light-api.onrender.com
       - key: JWT_COOKIE_SECURE
         value: "true"
