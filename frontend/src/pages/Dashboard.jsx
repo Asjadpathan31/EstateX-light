@@ -327,6 +327,50 @@ export default function Dashboard() {
           </motion.div>
         )}
 
+
+        {/* PROPERTY VISITS */}
+        {tab==='appointments' && (
+          <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}>
+            <div style={{ display:'flex', gap:8, marginBottom:20 }}>
+              <button onClick={() => setAppointmentMode('received')} className="btn btn-outline-amber">Received ({appointments.length})</button>
+              <button onClick={() => setAppointmentMode('sent')} className="btn btn-outline-amber">Requested by me ({sentAppointments.length})</button>
+            </div>
+            {loadA ? <div className="skel" style={{ height:100, borderRadius:16 }} /> : (
+              <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+                {(appointmentMode==='received' ? appointments : sentAppointments).length === 0 ? (
+                  <div className="card" style={{ textAlign:'center', padding:40, borderRadius:18 }}>
+                    <Calendar size={36} style={{ color:'#cdd3e0', margin:'0 auto 12px' }} />
+                    <h3 style={{ color:'#0a1628' }}>No visit requests yet</h3>
+                  </div>
+                ) : (appointmentMode==='received' ? appointments : sentAppointments).map(item => (
+                  <div key={item.id} className="card" style={{ borderRadius:18, padding:20 }}>
+                    <div style={{ display:'flex', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
+                      <div>
+                        <strong style={{ color:'#0a1628' }}>{item.property?.title || 'Property visit'}</strong>
+                        <p style={{ color:'#8694aa', fontSize:13, marginTop:5 }}>
+                          {appointmentMode==='received' ? 'From ' + item.buyer?.username : 'Owner: ' + item.seller?.username} · {item.property?.city} · {fmtDate(item.scheduled_at)}
+                        </p>
+                      </div>
+                      <span style={{ color:'#475569', background:'#f1f5f9', borderRadius:20, padding:'5px 10px', fontSize:12 }}>{item.status.replaceAll('_',' ')}</span>
+                    </div>
+                    {item.note && <p style={{ color:'#4a5568', marginTop:10 }}>{item.note}</p>}
+                    {item.proposed_at && <p style={{ color:'#b78b27', marginTop:10 }}>Suggested time: {fmtDate(item.proposed_at)}</p>}
+                    <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:14 }}>
+                      {appointmentMode==='received' && item.status==='requested' && <>
+                        <button onClick={() => updateAppointment(item.id,'accept')} className="btn btn-primary">Accept</button>
+                        <button onClick={() => updateAppointment(item.id,'reject')} className="btn btn-outline-amber">Decline</button>
+                        <button onClick={() => proposeNewVisitTime(item.id)} className="btn btn-outline-amber">Suggest another time</button>
+                      </>}
+                      {appointmentMode==='sent' && item.status==='reschedule_proposed' && <button onClick={() => updateAppointment(item.id,'accept_proposal')} className="btn btn-primary">Accept new time</button>}
+                      {['requested','accepted','reschedule_proposed'].includes(item.status) && <button onClick={() => updateAppointment(item.id,'cancel')} className="btn btn-outline-amber">Cancel visit</button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+
         {/* PROFILE */}
         {tab==='profile' && (
           <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ maxWidth:480, display:'flex', flexDirection:'column', gap:20 }}>
