@@ -241,3 +241,34 @@ class ModerationAuditLog(db.Model):
             "after": json.loads(self.after_data),
             "created_at": self.created_at.isoformat(),
         }
+
+
+class PropertyAppointment(db.Model):
+    __tablename__ = "property_appointments"
+    id = db.Column(db.Integer, primary_key=True)
+    scheduled_at = db.Column(db.DateTime, nullable=False, index=True)
+    proposed_at = db.Column(db.DateTime, nullable=True)
+    note = db.Column(db.String(1000), nullable=True)
+    status = db.Column(db.String(24), nullable=False, default="requested", index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    buyer_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    seller_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False, index=True)
+    buyer = db.relationship("User", foreign_keys=[buyer_id])
+    seller = db.relationship("User", foreign_keys=[seller_id])
+    property_listing = db.relationship("Property", foreign_keys=[property_id])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "scheduled_at": self.scheduled_at.isoformat() + "Z",
+            "proposed_at": self.proposed_at.isoformat() + "Z" if self.proposed_at else None,
+            "note": self.note,
+            "status": self.status,
+            "created_at": self.created_at.isoformat() + "Z",
+            "updated_at": self.updated_at.isoformat() + "Z",
+            "buyer": {"id": self.buyer.id, "username": self.buyer.username},
+            "seller": {"id": self.seller.id, "username": self.seller.username},
+            "property": {"id": self.property_listing.id, "title": self.property_listing.title, "city": self.property_listing.city},
+        }
