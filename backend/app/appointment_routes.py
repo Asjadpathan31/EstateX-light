@@ -59,10 +59,17 @@ def create_appointment():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
-    try:
-        property_id = int(data.get("property_id"))
-    except (TypeError, ValueError):
-        return jsonify({"message": "A valid property_id is required"}), 400
+    raw_property_id = data.get("property_id")
+    if isinstance(raw_property_id, bool):
+        return jsonify({"message": "A valid positive property_id is required"}), 400
+    if isinstance(raw_property_id, int):
+        property_id = raw_property_id
+    elif isinstance(raw_property_id, str) and raw_property_id.isdecimal():
+        property_id = int(raw_property_id)
+    else:
+        return jsonify({"message": "A valid positive property_id is required"}), 400
+    if property_id <= 0:
+        return jsonify({"message": "A valid positive property_id is required"}), 400
     scheduled_at = _parse_future_datetime(data.get("scheduled_at"))
     if scheduled_at is None:
         return jsonify({"message": "Choose a future date and time within the next 60 days, including a timezone"}), 400
