@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, Bed, Bath, Maximize2, Eye, Heart, Share2, Phone, Mail, ArrowLeft, Check, ChevronLeft, ChevronRight, Star, CheckCircle, Calendar, Home } from 'lucide-react'
+import { MapPin, Bed, Bath, Maximize2, Eye, Heart, Share2, Send, ArrowLeft, Check, ChevronLeft, ChevronRight, Star, CheckCircle, Calendar, Home } from 'lucide-react'
 import API from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { getImg, TYPE_IMAGES } from '../utils/images'
@@ -29,6 +29,8 @@ export default function PropertyDetail() {
   const [reviews, setReviews] = useState([])
   const [newRev, setNewRev]   = useState({ rating: 5, comment: '' })
   const [subRev, setSubRev]   = useState(false)
+  const [inquiryMessage, setInquiryMessage] = useState('')
+  const [subInquiry, setSubInquiry] = useState(false)
 
   useEffect(() => {
     Promise.all([
@@ -50,6 +52,27 @@ export default function PropertyDetail() {
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href)
     toast.success('Link copied!')
+  }
+
+
+  const submitInquiry = async () => {
+    if (!user) { toast.error('Login to contact the property owner'); return }
+    if (prop?.owner?.id === user.id) { toast.error('This is your own listing'); return }
+    const message = inquiryMessage.trim()
+    if (message.length < 10 || message.length > 2000) {
+      toast.error('Please enter a message between 10 and 2,000 characters')
+      return
+    }
+    setSubInquiry(true)
+    try {
+      await API.post('/inquiries/', { property_id: Number(id), message })
+      setInquiryMessage('')
+      toast.success('Your inquiry was sent to the property owner')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not send your inquiry')
+    } finally {
+      setSubInquiry(false)
+    }
   }
 
   const submitReview = async () => {
@@ -311,39 +334,36 @@ export default function PropertyDetail() {
                     <div>
                       <p style={{ fontWeight:600, fontSize:'0.875rem', color:'#0a1628' }}>{prop.owner.username}</p>
                       <p style={{ fontSize:'0.72rem', color:'#cdd3e0', marginTop:2 }}>
-                        {prop.owner.role === 'agent' ? '🏅 Verified Agent' : 'Owner'}
+                        {prop.owner.role === 'agent' ? (prop.owner.is_verified ? '🏅 Verified Agent' : 'Agent') : 'Owner'}
                       </p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* CTA */}
+              {/* Private buyer-to-seller inquiry */}
               <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-                {prop.owner?.phone ? (
-                  <a href={`tel:${prop.owner.phone}`} style={{ textDecoration:'none' }}>
+                {user && prop.owner?.id === user.id ? (
+                  <p style={{ fontSize:'0.82rem', color:'#8694aa' }}>This listing belongs to your account.</p>
+                ) : user ? (
+                  <>
+                    <label htmlFor="property-inquiry" style={{ fontSize:'0.78rem', fontWeight:600, color:'#4a5568' }}>Message the property owner</label>
+                    <textarea id="property-inquiry" value={inquiryMessage}
+                      onChange={e => setInquiryMessage(e.target.value)}
+                      placeholder="Hi, I'm interested in this property. Could you share more details?"
+                      maxLength={2000} rows={4}
+                      className="inp" style={{ padding:'12px 14px', borderRadius:12, resize:'vertical' }} />
+                    <p style={{ fontSize:'0.7rem', color:'#8694aa' }}>10–2,000 characters. Your private contact details are not shown on the public listing.</p>
                     <motion.button whileHover={{ scale:1.01 }} whileTap={{ scale:0.98 }}
-                      className="btn btn-primary" style={{ width:'100%', padding:'13px', borderRadius:14, fontSize:'0.9rem', gap:8 }}>
-                      <Phone size={15} /> Call Owner
+                      onClick={submitInquiry} disabled={subInquiry}
+                      className="btn btn-primary" style={{ width:'100%', padding:'13px', borderRadius:14, fontSize:'0.9rem', gap:8, opacity:subInquiry?0.7:1 }}>
+                      <Send size={15} /> {subInquiry ? 'Sending…' : 'Send Inquiry'}
                     </motion.button>
-                  </a>
+                  </>
                 ) : (
-                  <motion.button whileHover={{ scale:1.01 }} className="btn btn-primary" style={{ width:'100%', padding:'13px', borderRadius:14, fontSize:'0.9rem', gap:8 }}>
-                    <Phone size={15} /> Contact Owner
-                  </motion.button>
-                )}
-                {prop.owner?.email && (
-                  <a href={`mailto:${prop.owner.email}?subject=Enquiry: ${prop.title}`} style={{ textDecoration:'none' }}>
-                    <motion.button whileHover={{ scale:1.01 }} whileTap={{ scale:0.98 }}
-                      className="btn btn-outline-amber" style={{ width:'100%', padding:'13px', borderRadius:14, fontSize:'0.9rem', gap:8 }}>
-                      <Mail size={15} /> Send Enquiry
-                    </motion.button>
-                  </a>
-                )}
-                {!user && (
-                  <Link to="/login" style={{ textDecoration:'none' }}>
+                  <Link to="/login" state={{ from: { pathname: `/properties/${id}` } }} style={{ textDecoration:'none' }}>
                     <button className="btn btn-outline-amber" style={{ width:'100%', padding:'13px', borderRadius:14, fontSize:'0.9rem', cursor:'pointer' }}>
-                      Login to Contact
+                      Sign in to Contact Owner
                     </button>
                   </Link>
                 )}
