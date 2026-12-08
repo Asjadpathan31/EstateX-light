@@ -19,6 +19,8 @@ function csrfTokenFor(config) {
     : readCookie('csrf_access_token')
 }
 
+let refreshPromise = null
+
 const API = axios.create({
   baseURL: API_BASE,
   withCredentials: true,
@@ -50,14 +52,17 @@ API.interceptors.response.use(
       const refreshCsrf = readCookie('csrf_refresh_token')
       if (refreshCsrf) {
         try {
-          await axios.post(
-            `${API_BASE}/auth/refresh`,
-            {},
-            {
-              withCredentials: true,
-              headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': refreshCsrf },
-            },
-          )
+          if (!refreshPromise) {
+            refreshPromise = axios.post(
+              `${API_BASE}/auth/refresh`,
+              {},
+              {
+                withCredentials: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': refreshCsrf },
+              },
+            ).finally(() => { refreshPromise = null })
+          }
+          await refreshPromise
           return API(original)
         } catch {
           if (shouldRedirect) window.location.assign('/login')
