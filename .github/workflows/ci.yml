@@ -26,7 +26,9 @@ jobs:
           python-version: "3.11"
       - run: pip install -r backend/requirements.txt
       - run: python -m compileall -q backend/app backend/run.py backend/migrations
-      - name: Verify clean database migrations\n        run: cd backend && DATABASE_URL=sqlite:////tmp/estatex_ci.db SECRET_KEY=ci-secret JWT_SECRET_KEY=ci-jwt-secret flask --app run:app db upgrade\n      - run: pytest -q backend/tests
+      - name: Verify clean database migrations
+        run: cd backend && DATABASE_URL=sqlite:////tmp/estatex_ci.db SECRET_KEY=ci-secret JWT_SECRET_KEY=ci-jwt-secret flask --app run:app db upgrade
+      - run: pytest -q backend/tests
 
   frontend:
     runs-on: ubuntu-latest
