@@ -127,3 +127,6 @@ Apply the latest schema with `flask --app run:app db upgrade` before using these
 - `PATCH /api/admin/properties/<property_id>/moderation` (admin JWT): set one or more boolean fields: `is_available`, `is_verified`, `is_featured`.
 
 Admin access requires the existing `users.role` field to equal `admin`. There is deliberately no public API to grant admin privileges. Bootstrap the first administrator only through a trusted database administration session after verifying the account identity; never expose database credentials or add a public admin-registration route. The frontend admin moderation dashboard is available at `/admin` for authenticated users whose account role is `admin`. It supports report filtering, review/dismiss actions, and listing availability/verification controls. A durable moderation audit log is not included yet.
+
+
+Admin actions are written to `moderation_audit_logs` by migration `0006_moderation_audit`. The admin dashboard shows the latest 10 entries, and `GET /api/admin/audit-logs?page=1&per_page=25` provides a paginated history. Each record captures the admin, action, target, and before/after values. Audit records are append-only through the exposed API; no edit/delete endpoint is provided.
