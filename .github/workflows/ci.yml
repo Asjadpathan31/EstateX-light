@@ -1,5 +1,13 @@
 name: EstateX Light CI
 
+# CI only builds and tests; it does not need write access to repository contents.
+permissions:
+  contents: read
+
+concurrency:
+  group: estatex-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: ["**"]
