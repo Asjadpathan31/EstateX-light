@@ -9,7 +9,7 @@ review_bp = Blueprint("review", __name__)
 
 @review_bp.route("/<int:property_id>", methods=["GET"])
 def get_reviews(property_id):
-    Property.query.get_or_404(property_id)
+    db.get_or_404(Property, property_id)
     reviews = Review.query.filter_by(property_id=property_id).order_by(Review.created_at.desc()).all()
     return jsonify([r.to_dict() for r in reviews])
 
@@ -17,7 +17,7 @@ def get_reviews(property_id):
 @review_bp.route("/<int:property_id>", methods=["POST"])
 @jwt_required()
 def add_review(property_id):
-    Property.query.get_or_404(property_id)
+    db.get_or_404(Property, property_id)
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
@@ -48,7 +48,7 @@ def add_review(property_id):
 @review_bp.route("/<int:review_id>", methods=["DELETE"])
 @jwt_required()
 def delete_review(review_id):
-    review = Review.query.get_or_404(review_id)
+    review = db.get_or_404(Review, review_id)
     if review.user_id != int(get_jwt_identity()):
         return jsonify({"message": "Unauthorized"}), 403
     db.session.delete(review)
