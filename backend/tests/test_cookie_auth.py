@@ -1,0 +1,103 @@
+import pytest
+
+from app import create_app, db
+from app.models import RevokedToken
+
+
+@pytest.fixture()
+def cookie_client():
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "cookie-test-secret",
+        "JWT_SECRET_KEY": "cookie-test-jwt-secret",
+        "SQLALCHEMY_DATABASE_URI": "sqlite://",
+        "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+        "JWT_TOKEN_LOCATION": ["cookies"],
+        "JWT_COOKIE_CSRF_PROTECT": True,
+        "JWT_COOKIE_SECURE": False,
+        "JWT_COOKIE_SAMESITE": "Lax",
+        "JWT_ACCESS_COOKIE_PATH": "/api/",
+        "JWT_REFRESH_COOKIE_PATH": "/api/auth",
+        "JWT_ACCESS_CSRF_COOKIE_PATH": "/",
+        "JWT_REFRESH_CSRF_COOKIE_PATH": "/",
+        "JWT_ACCESS_CSRF_HEADER_NAME": "X-CSRF-TOKEN",
+        "JWT_REFRESH_CSRF_HEADER_NAME": "X-CSRF-TOKEN",
+    })
+    with app.app_context():
+        db.create_all()
+        client = app.test_client()
+        yield client
+        db.session.remove()
+        db.drop_all()
+
+
+def _signup(client):
+    return client.post("/api/auth/signup", json={
+        "username": "Cookie User",
+        "email": "cookie@example.com",
+        "password": "strong-pass-123",
+    })
+
+
+def test_cookie_login_sets_httponly_session_and_csrf_protects_writes(cookie_client):
+    signup = _signup(cookie_client)
+    assert signup.status_code == 201
+    payload = signup.get_json()
+    assert "access_token" not in payload
+    assert "refresh_token" not in payload
+
+    access_cookie = cookie_client.get_cookie("access_token_cookie")
+    refresh_cookie = cookie_client.get_cookie("refresh_token_cookie")
+    access_csrf = cookie_client.get_cookie("csrf_access_token")
+    refresh_csrf = cookie_client.get_cookie("csrf_refresh_token")
+    assert access_cookie and refresh_cookie and access_csrf and refresh_csrf
+    assert access_cookie.http_only is True
+    assert refresh_cookie.http_only is True
+    assert access_csrf.http_only is False
+    assert refresh_csrf.http_only is False
+
+    me = cookie_client.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.get_json()["email"] == "cookie@example.com"
+
+    # A valid cookie alone cannot authorize a state-changing request.
+    without_csrf = cookie_client.post("/api/appointments/", json={})
+    assert without_csrf.status_code == 401
+
+    with_csrf = cookie_client.post(
+        "/api/appointments/",
+        json={},
+        headers={"X-CSRF-TOKEN": access_csrf.value},
+    )
+    assert with_csrf.status_code == 400
+
+
+def test_cookie_refresh_rotates_token_and_logout_clears_session(cookie_client):
+    signup = _signup(cookie_client)
+    assert signup.status_code == 201
+    old_refresh = cookie_client.get_cookie("refresh_token_cookie").value
+    old_refresh_csrf = cookie_client.get_cookie("csrf_refresh_token").value
+
+    rotated = cookie_client.post(
+        "/api/auth/refresh",
+        json={},
+        headers={"X-CSRF-TOKEN": old_refresh_csrf},
+    )
+    assert rotated.status_code == 200
+    assert "access_token" not in rotated.get_json()
+    assert "refresh_token" not in rotated.get_json()
+    new_refresh = cookie_client.get_cookie("refresh_token_cookie").value
+    assert new_refresh != old_refresh
+
+    with cookie_client.application.app_context():
+        assert RevokedToken.query.count() == 1
+
+    refresh_csrf = cookie_client.get_cookie("csrf_refresh_token").value
+    logged_out = cookie_client.post(
+        "/api/auth/logout",
+        json={},
+        headers={"X-CSRF-TOKEN": refresh_csrf},
+    )
+    assert logged_out.status_code == 200
+    assert cookie_client.get_cookie("access_token_cookie") is None
+    assert cookie_client.get_cookie("refresh_token_cookie") is None
