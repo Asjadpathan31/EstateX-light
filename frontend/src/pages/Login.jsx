@@ -59,7 +59,7 @@ export default function Login() {
           <p style={{ fontSize:'0.82rem',color:'rgba(255,255,255,0.45)' }}>— Louis Glickman</p>
         </div>
         <div style={{ display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10,position:'relative',zIndex:1 }}>
-          {[['300+','Properties'],['8.5K+','Clients'],['15+','Cities']].map(([v,l]) => (
+          {[['Browse','Properties'],['Save','Favourites'],['Manage','Your listings']].map(([v,l]) => (
             <div key={l} style={{ textAlign:'center',padding:'14px 8px',borderRadius:14,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.1)' }}>
               <p className="font-display" style={{ fontSize:'1.3rem',fontWeight:700,color:'#d4a843' }}>{v}</p>
               <p style={{ fontSize:'0.7rem',color:'rgba(255,255,255,0.45)',marginTop:3 }}>{l}</p>
