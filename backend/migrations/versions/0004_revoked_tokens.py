@@ -16,9 +16,8 @@ def upgrade():
         sa.Column("token_type", sa.String(length=10), nullable=False),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("revoked_at", sa.DateTime(), nullable=False),
-        sa.UniqueConstraint("jti", name="uq_revoked_tokens_jti"),
     )
-    op.create_index("ix_revoked_tokens_jti", "revoked_tokens", ["jti"])
+    op.create_index("ix_revoked_tokens_jti", "revoked_tokens", ["jti"], unique=True)
     op.create_index("ix_revoked_tokens_user_id", "revoked_tokens", ["user_id"])
 
 
