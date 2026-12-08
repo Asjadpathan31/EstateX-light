@@ -1,4 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import threading
+
+import pytest
 
 from app import db
 from app.models import User
@@ -195,3 +199,54 @@ def test_buyer_cannot_accept_proposal_after_another_visit_takes_that_slot(client
         "Authorization": f"Bearer {first_buyer}",
     }, json={"action": "accept_proposal"})
     assert stale_acceptance.status_code == 409
+
+
+def test_concurrent_accepts_cannot_claim_the_same_seller_slot(app, client, monkeypatch):
+    if db.engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL row-lock concurrency test")
+
+    seller = _register(client, "visit-race-seller@example.com")
+    first_buyer = _register(client, "visit-race-first@example.com")
+    second_buyer = _register(client, "visit-race-second@example.com")
+    first_property = _listing(client, seller)
+    second_property = _listing(client, seller)
+    same_time = _future_time(5)
+
+    first_request = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {first_buyer}",
+    }, json={"property_id": first_property, "scheduled_at": same_time})
+    second_request = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {second_buyer}",
+    }, json={"property_id": second_property, "scheduled_at": same_time})
+    assert first_request.status_code == 201
+    assert second_request.status_code == 201
+
+    appointment_ids = [
+        first_request.get_json()["appointment"]["id"],
+        second_request.get_json()["appointment"]["id"],
+    ]
+    barrier = threading.Barrier(2)
+    from app import appointment_routes
+    original_lock = appointment_routes._lock_seller_schedule
+
+    def synchronized_lock(seller_id):
+        barrier.wait(timeout=10)
+        return original_lock(seller_id)
+
+    monkeypatch.setattr(appointment_routes, "_lock_seller_schedule", synchronized_lock)
+
+    def accept(appointment_id, token):
+        with app.test_client() as thread_client:
+            response = thread_client.patch(
+                f"/api/appointments/{appointment_id}",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"action": "accept"},
+            )
+            return response.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(accept, appointment_ids[0], seller)
+        second = executor.submit(accept, appointment_ids[1], seller)
+        statuses = [first.result(timeout=20), second.result(timeout=20)]
+
+    assert sorted(statuses) == [200, 409]
