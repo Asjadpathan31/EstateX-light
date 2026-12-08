@@ -57,10 +57,10 @@ export default function AdminDashboard() {
     }
   }
 
-  const moderateListing = async (id, values) => {
-    setBusy(id)
+  const moderateListing = async (reportId, propertyId, values) => {
+    setBusy(reportId)
     try {
-      await API.patch(`/admin/properties/${id}/moderation`, values)
+      await API.patch(`/admin/properties/${propertyId}/moderation`, values)
       toast.success('Listing moderation updated')
       await loadReports()
       await loadAuditLogs()
@@ -118,10 +118,10 @@ export default function AdminDashboard() {
                     <p style={{ color: '#64748b', fontSize: 13, margin: '8px 0 0' }}>Listing state: {report.property?.is_available ? 'Available' : 'Hidden'} · {report.property?.is_verified ? 'Verified' : 'Not verified'} · {report.property?.is_featured ? 'Featured' : 'Not featured'}</p>
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                    <button disabled={busy === report.id} onClick={() => moderateListing(report.property.id, { is_available: !report.property.is_available })} style={button}>
+                    <button disabled={busy === report.id} onClick={() => moderateListing(report.id, report.property.id, { is_available: !report.property.is_available })} style={button}>
                       {report.property.is_available ? <><EyeOff size={14} /> Hide listing</> : <><Eye size={14} /> Restore listing</>}
                     </button>
-                    <button disabled={busy === report.id} onClick={() => moderateListing(report.property.id, { is_verified: !report.property.is_verified })} style={button}>
+                    <button disabled={busy === report.id} onClick={() => moderateListing(report.id, report.property.id, { is_verified: !report.property.is_verified })} style={button}>
                       <ShieldCheck size={14} /> {report.property.is_verified ? 'Unverify' : 'Verify'}
                     </button>
                     {report.status === 'open' && <>
