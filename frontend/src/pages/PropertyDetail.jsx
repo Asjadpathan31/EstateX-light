@@ -34,6 +34,9 @@ export default function PropertyDetail() {
   const [reportReason, setReportReason] = useState('incorrect_information')
   const [reportDetails, setReportDetails] = useState('')
   const [subReport, setSubReport] = useState(false)
+  const [visitDate, setVisitDate] = useState('')
+  const [visitNote, setVisitNote] = useState('')
+  const [subVisit, setSubVisit] = useState(false)
 
   useEffect(() => {
     Promise.all([
@@ -76,6 +79,29 @@ export default function PropertyDetail() {
     } finally {
       setSubInquiry(false)
     }
+  }
+
+  const submitVisitRequest = async () => {
+    if (!user) { toast.error('Sign in to request a property visit'); return }
+    if (!visitDate) { toast.error('Choose a date and time'); return }
+    const selected = new Date(visitDate)
+    if (Number.isNaN(selected.getTime()) || selected <= new Date()) {
+      toast.error('Choose a future date and time')
+      return
+    }
+    setSubVisit(true)
+    try {
+      await API.post('/appointments/', {
+        property_id: Number(id),
+        scheduled_at: selected.toISOString(),
+        note: visitNote.trim(),
+      })
+      setVisitDate('')
+      setVisitNote('')
+      toast.success('Visit request sent to the property owner')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not request a visit')
+    } finally { setSubVisit(false) }
   }
 
   const submitReview = async () => {
@@ -368,6 +394,21 @@ export default function PropertyDetail() {
                   } finally { setSubReport(false) }
                 }} className="btn btn-outline-amber" style={{ width: '100%', padding: 11, borderRadius: 11, cursor: subReport ? 'wait' : 'pointer' }}>
                   {subReport ? 'Submitting…' : 'Submit Report'}
+                </button>
+              </div>
+            )}
+
+            {/* Property visit scheduling */}
+            {user && prop.owner?.id !== user.id && (
+              <div className="card" style={{ borderRadius: 18, padding: 20, marginTop: 16 }}>
+                <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#0a1628', fontSize: '1rem', margin: '0 0 8px' }}><Calendar size={17} color="#b78b27" /> Request a property visit</h3>
+                <p style={{ color: '#64748b', fontSize: '0.8rem', margin: '0 0 12px' }}>Choose a preferred date and time. The owner will confirm or suggest another time.</p>
+                <label htmlFor="visit-date" className="lbl">Preferred date & time</label>
+                <input id="visit-date" type="datetime-local" value={visitDate} onChange={e => setVisitDate(e.target.value)} className="inp" style={{ padding: '11px 12px', borderRadius: 10, marginBottom: 10, width: '100%' }} />
+                <label htmlFor="visit-note" className="lbl">Note (optional)</label>
+                <textarea id="visit-note" value={visitNote} onChange={e => setVisitNote(e.target.value)} maxLength={1000} rows={2} placeholder="How many people will visit? Any preferred details?" className="inp" style={{ padding: '10px 12px', borderRadius: 10, resize: 'vertical', marginBottom: 10 }} />
+                <button disabled={subVisit} onClick={submitVisitRequest} className="btn btn-primary" style={{ width: '100%', padding: 11, borderRadius: 11 }}>
+                  {subVisit ? 'Sending request…' : 'Request Visit'}
                 </button>
               </div>
             )}
