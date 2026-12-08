@@ -198,3 +198,46 @@ def test_database_rejects_duplicate_review_pair(client, app):
             assert False, "The database should reject a duplicate review pair"
         except IntegrityError:
             db.session.rollback()
+
+
+def test_private_inquiry_flow_and_owner_only_status_updates(client):
+    owner_token = _create_user(client, "inquiry-owner@example.com")
+    buyer_token = _create_user(client, "inquiry-buyer@example.com")
+    created = _create_property(client, owner_token)
+    property_id = created.get_json()["property"]["id"]
+    buyer_headers = {"Authorization": f"Bearer {buyer_token}"}
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+
+    sent = client.post("/api/inquiries/", headers=buyer_headers, json={
+        "property_id": property_id,
+        "message": "I am interested. Is the property available for a visit?",
+    })
+    assert sent.status_code == 201
+    inquiry_id = sent.get_json()["inquiry"]["id"]
+
+    inbox = client.get("/api/inquiries/inbox", headers=owner_headers)
+    sent_items = client.get("/api/inquiries/sent", headers=buyer_headers)
+    assert inbox.status_code == 200
+    assert sent_items.status_code == 200
+    assert inbox.get_json()[0]["message"].startswith("I am interested")
+    assert sent_items.get_json()[0]["property"]["id"] == property_id
+    assert "email" not in inbox.get_json()[0]["buyer"]
+    assert "phone" not in inbox.get_json()[0]["buyer"]
+
+    denied = client.patch(f"/api/inquiries/{inquiry_id}/status", headers=buyer_headers,
+                          json={"status": "contacted"})
+    assert denied.status_code == 403
+    updated = client.patch(f"/api/inquiries/{inquiry_id}/status", headers=owner_headers,
+                           json={"status": "contacted"})
+    assert updated.status_code == 200
+    assert updated.get_json()["inquiry"]["status"] == "contacted"
+
+
+def test_property_owner_cannot_inquire_on_own_listing(client):
+    token = _create_user(client, "self-inquiry@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    response = client.post("/api/inquiries/", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={"property_id": property_id, "message": "I want to contact myself."})
+    assert response.status_code == 403
