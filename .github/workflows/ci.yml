@@ -25,6 +25,7 @@ on:
       - "frontend/**"
       - "render.yaml"
       - "Dockerfile"
+      - ".dockerignore"
       - ".github/workflows/ci.yml"
 
 jobs:
@@ -73,6 +74,11 @@ jobs:
           node-version: "20"
       - run: npm install --include=optional
         working-directory: frontend
+      - name: Install matching Rollup Linux native binary
+        working-directory: frontend
+        run: |
+          ROLLUP_VERSION="$(node -p "require('./node_modules/rollup/package.json').version")"
+          npm install --no-save --package-lock=false "@rollup/rollup-linux-x64-gnu@${ROLLUP_VERSION}"
       - run: npm run build
         working-directory: frontend
       - name: Build unified deployment image
