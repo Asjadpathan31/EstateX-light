@@ -10,5 +10,23 @@ class Config:
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "local-only-jwt-change-before-deploy")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=30)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
-    JWT_TOKEN_LOCATION = ["headers"]
+
+    # Browser sessions use HttpOnly cookies. Access/refresh JWTs are never
+    # exposed to frontend JavaScript or returned in production JSON payloads.
+    JWT_TOKEN_LOCATION = ["cookies"]
+    JWT_COOKIE_CSRF_PROTECT = True
+    JWT_COOKIE_SECURE = os.getenv(
+        "JWT_COOKIE_SECURE",
+        "true" if os.getenv("RENDER", "").lower() == "true" else "false",
+    ).lower() == "true"
+    JWT_COOKIE_SAMESITE = "Lax"
+    JWT_ACCESS_COOKIE_PATH = "/api/"
+    JWT_REFRESH_COOKIE_PATH = "/api/auth"
+    # The CSRF values are intentionally readable by same-origin frontend JS.
+    # The JWT cookies themselves remain HttpOnly.
+    JWT_ACCESS_CSRF_COOKIE_PATH = "/"
+    JWT_REFRESH_CSRF_COOKIE_PATH = "/"
+    JWT_ACCESS_CSRF_HEADER_NAME = "X-CSRF-TOKEN"
+    JWT_REFRESH_CSRF_HEADER_NAME = "X-CSRF-TOKEN"
+
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024
