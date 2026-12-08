@@ -119,3 +119,34 @@ def test_appointment_requires_timezone_and_future_date(client):
         "property_id": property_id, "scheduled_at": "2020-01-01T10:00:00+00:00",
     })
     assert past.status_code == 400
+
+
+def test_seller_cannot_accept_visits_within_30_minute_conflict_window(client):
+    seller = _register(client, "visit-conflict-seller@example.com")
+    first_buyer = _register(client, "visit-conflict-first@example.com")
+    second_buyer = _register(client, "visit-conflict-second@example.com")
+    first_property = _listing(client, seller)
+    second_property = _listing(client, seller)
+    first_time = datetime.fromisoformat(_future_time())
+    second_time = (first_time + timedelta(minutes=30)).isoformat()
+
+    first_request = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {first_buyer}",
+    }, json={"property_id": first_property, "scheduled_at": first_time.isoformat()})
+    second_request = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {second_buyer}",
+    }, json={"property_id": second_property, "scheduled_at": second_time})
+    assert first_request.status_code == 201
+    assert second_request.status_code == 201
+
+    first_id = first_request.get_json()["appointment"]["id"]
+    second_id = second_request.get_json()["appointment"]["id"]
+    first_accept = client.patch(f"/api/appointments/{first_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "accept"})
+    assert first_accept.status_code == 200
+
+    conflicting_accept = client.patch(f"/api/appointments/{second_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "accept"})
+    assert conflicting_accept.status_code == 409
