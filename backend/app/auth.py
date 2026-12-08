@@ -259,8 +259,8 @@ def resend_verification():
             _send_action_token(user, "email_verification")
         except Exception:
             db.session.rollback()
+            # Keep the response identical so this endpoint cannot enumerate accounts.
             current_app.logger.exception("Verification email delivery failed")
-            return jsonify({"message": "Email service is temporarily unavailable."}), 503
     return jsonify({"message": "If the account needs verification, an email will be sent."})
 
 
