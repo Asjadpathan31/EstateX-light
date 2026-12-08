@@ -105,6 +105,8 @@ The health endpoint `/api/health` checks database connectivity and returns HTTP 
 
 ## API abuse protection
 
+On Render, the limiter derives its key from the first, IP-validated address in `X-Forwarded-For`, following Render's published guidance for its Cloudflare/load-balancer ingress. A Render staff response has specifically stated that the first address in this list is the real client IP. Other environments use the direct socket address. Do not copy this strategy to a different proxy topology without verifying its header ordering and sanitization; forwarded headers are untrusted unless the ingress proxy overwrites or safely constructs them. A live Render deployment test is still required before treating IP-based limits as verified.
+
 The API applies request limits to high-risk write/authentication endpoints:
 
 - Signup: 5 attempts per hour per client IP.
