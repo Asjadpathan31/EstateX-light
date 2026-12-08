@@ -8,7 +8,7 @@ admin_bp = Blueprint("admin", __name__)
 
 
 def _require_admin():
-    user = User.query.get(int(get_jwt_identity()))
+    user = db.session.get(User, int(get_jwt_identity()))
     if not user or user.role != "admin":
         return None
     return user
