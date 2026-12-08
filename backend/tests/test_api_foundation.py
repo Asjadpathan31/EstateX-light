@@ -629,3 +629,36 @@ def test_property_update_normalizes_empty_optional_numeric_fields(client):
     assert response.status_code == 200
     assert response.get_json()["property"]["bedrooms"] is None
     assert response.get_json()["property"]["area_sqft"] is None
+
+
+
+def test_property_rera_number_must_be_bounded_text(client):
+    token = _create_user(client, "rera-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "RERA validation home",
+        "description": "A property used to validate RERA metadata.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+    for invalid_value in (12345, "R" * 51):
+        response = client.post(
+            "/api/properties/add",
+            headers=headers,
+            json={**base, "rera_number": invalid_value},
+        )
+        assert response.status_code == 400
+        assert "rera_number" in response.get_json()["errors"]
+
+
+def test_appointment_rejects_boolean_fractional_and_nonpositive_property_ids(client):
+    buyer_token = _create_user(client, "appointment-id-validation@example.com")
+    headers = {"Authorization": f"Bearer {buyer_token}"}
+    for invalid_id in (True, 1.5, 0, -1, "1.5"):
+        response = client.post("/api/appointments/", headers=headers, json={
+            "property_id": invalid_id,
+            "scheduled_at": "2027-01-01T10:00:00+05:30",
+        })
+        assert response.status_code == 400
