@@ -182,3 +182,37 @@ class RevokedToken(db.Model):
     token_type = db.Column(db.String(10), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     revoked_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class PropertyReport(db.Model):
+    __tablename__ = "property_reports"
+    __table_args__ = (UniqueConstraint("reporter_id", "property_id", name="uq_property_reporter_property"),)
+    id = db.Column(db.Integer, primary_key=True)
+    reason = db.Column(db.String(40), nullable=False)
+    details = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="open", index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    reporter_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id"), nullable=False, index=True)
+    reporter = db.relationship("User", foreign_keys=[reporter_id])
+    property_listing = db.relationship("Property", foreign_keys=[property_id])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "reason": self.reason,
+            "details": self.details,
+            "status": self.status,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
+            "reporter": {"id": self.reporter.id, "username": self.reporter.username},
+            "property": {
+                "id": self.property_listing.id,
+                "title": self.property_listing.title,
+                "city": self.property_listing.city,
+                "is_available": self.property_listing.is_available,
+                "is_verified": self.property_listing.is_verified,
+                "is_featured": self.property_listing.is_featured,
+            },
+        }
