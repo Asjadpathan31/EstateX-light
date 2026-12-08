@@ -101,7 +101,13 @@ export default function Dashboard() {
     if (pw.new_password!==pw.confirm) { toast.error("Passwords don't match"); return }
     if (pw.new_password.length<8) { toast.error('Password must be at least 8 characters'); return }
     setPwLoad(true)
-    try { await API.put('/users/change-password',{ old_password:pw.old_password, new_password:pw.new_password }); toast.success('Password updated!'); setPw({ old_password:'', new_password:'', confirm:'' }) }
+    try {
+      await API.put('/users/change-password',{ old_password:pw.old_password, new_password:pw.new_password })
+      setPw({ old_password:'', new_password:'', confirm:'' })
+      await logout()
+      toast.success('Password updated. Please sign in again.')
+      navigate('/login')
+    }
     catch(ex) { toast.error(ex.response?.data?.message||'Failed') } finally { setPwLoad(false) }
   }
 
