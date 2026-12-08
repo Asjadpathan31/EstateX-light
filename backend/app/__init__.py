@@ -66,6 +66,7 @@ def create_app(test_config=None):
     from .inquiry_routes import inquiry_bp
     from .report_routes import report_bp
     from .admin_routes import admin_bp
+    from .appointment_routes import appointment_bp
     from .routes import main
 
     app.register_blueprint(main)
@@ -76,4 +77,5 @@ def create_app(test_config=None):
     app.register_blueprint(inquiry_bp, url_prefix="/api/inquiries")
     app.register_blueprint(report_bp, url_prefix="/api/reports")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
+    app.register_blueprint(appointment_bp, url_prefix="/api/appointments")
     return app
