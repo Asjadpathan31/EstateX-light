@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity
+from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity, get_jwt
 from sqlalchemy.exc import IntegrityError
-from .models import User
+from .models import User, RevokedToken
 from . import db, bcrypt, limiter
 
 auth = Blueprint("auth", __name__)
@@ -73,7 +73,26 @@ def login():
 @limiter.limit("10 per minute")
 @jwt_required(refresh=True)
 def refresh():
-    return jsonify({"access_token": create_access_token(identity=get_jwt_identity())})
+    claims = get_jwt()
+    db.session.add(RevokedToken(
+        jti=claims["jti"], token_type="refresh", user_id=int(get_jwt_identity())
+    ))
+    db.session.commit()
+    return jsonify({
+        "access_token": create_access_token(identity=get_jwt_identity()),
+        "refresh_token": create_refresh_token(identity=get_jwt_identity()),
+    })
+
+
+@auth.route("/logout", methods=["POST"])
+@jwt_required(refresh=True)
+def logout():
+    claims = get_jwt()
+    db.session.add(RevokedToken(
+        jti=claims["jti"], token_type="refresh", user_id=int(get_jwt_identity())
+    ))
+    db.session.commit()
+    return jsonify({"message": "Logged out successfully"})
 
 
 @auth.route("/me", methods=["GET"])
