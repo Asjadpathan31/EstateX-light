@@ -170,7 +170,7 @@ export default function Home() {
         <div style={{ maxWidth:1320,margin:'0 auto' }}>
           <div style={{ textAlign:'center',marginBottom:48 }}>
             <span className="eyebrow" style={{ marginBottom:12,justifyContent:'center',display:'inline-flex' }}>Browse by Location</span>
-            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>Properties Across India</h2>
+            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>Search Properties by City</h2>
           </div>
           <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(185px,1fr))',gap:16 }}>
             {CITIES.map((c,i) => (
