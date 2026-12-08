@@ -7,6 +7,9 @@ import ScrollToTop from './components/ScrollToTop'
 const Home = lazy(() => import('./pages/Home'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const Properties = lazy(() => import('./pages/Properties'))
 const PropertyDetail = lazy(() => import('./pages/PropertyDetail'))
 const AddProperty = lazy(() => import('./pages/AddProperty'))
@@ -47,6 +50,9 @@ function AppRoutes() {
         <Route path="/"               element={<Home />} />
         <Route path="/login"          element={<Login />} />
         <Route path="/register"       element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/verify-email"    element={<VerifyEmail />} />
+        <Route path="/reset-password"  element={<ResetPassword />} />
         <Route path="/properties"     element={<Properties />} />
         <Route path="/properties/:id" element={<PropertyDetail />} />
         <Route path="/add-property"   element={<Protected><AddProperty /></Protected>} />
