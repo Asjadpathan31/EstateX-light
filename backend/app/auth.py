@@ -55,10 +55,10 @@ def _send_action_token(user, purpose):
 
     link = f"{current_app.config['FRONTEND_BASE_URL']}{path}?token={raw_token}"
     body = (
-        f"Hello {user.username},\\n\\n"
+        f"Hello {user.username},\n\n"
         f"Use the link below to {action_name}. "
-        f"This link expires in {minutes} minutes and can be used only once.\\n\\n"
-        f"{link}\\n\\n"
+        f"This link expires in {minutes} minutes and can be used only once.\n\n"
+        f"{link}\n\n"
         "If you did not request this, you can safely ignore this email."
     )
     send_account_action_email(user.email, subject, body)
