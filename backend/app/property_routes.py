@@ -37,10 +37,12 @@ def _validate_property(data, partial=False):
         errors["description"] = "Description cannot be empty"
     if "price" in data or not partial:
         try:
-            price = float(data.get("price"))
-            if not 0 < price <= 1000000000000:
+            if isinstance(data.get("price"), bool):
                 raise ValueError()
-        except (TypeError, ValueError):
+            price = float(data.get("price"))
+            if not math.isfinite(price) or not 0 < price <= 1000000000000:
+                raise ValueError()
+        except (TypeError, ValueError, OverflowError):
             errors["price"] = "Price must be a positive number"
     for field in ("bedrooms", "bathrooms", "floor", "total_floors", "age_years", "parking"):
         if field in data and data[field] not in (None, ""):
@@ -54,6 +56,8 @@ def _validate_property(data, partial=False):
                 errors[field] = "Must be a non-negative integer"
     if "area_sqft" in data and data["area_sqft"] not in (None, ""):
         try:
+            if isinstance(data["area_sqft"], bool):
+                raise ValueError()
             area = float(data["area_sqft"])
             if not math.isfinite(area) or area <= 0:
                 raise ValueError()
@@ -200,9 +204,12 @@ def update_property(id):
               "property_type", "listing_type", "bedrooms", "bathrooms", "area_sqft",
               "floor", "total_floors", "facing", "age_years", "furnishing", "parking",
               "rera_number")
+    nullable_numeric_fields = {"bedrooms", "bathrooms", "area_sqft", "floor", "total_floors", "age_years", "parking"}
     for field in fields:
         if field in data:
             value = data[field]
+            if field in nullable_numeric_fields and value == "":
+                value = None
             setattr(prop, field, value.strip() if isinstance(value, str) else value)
     if "amenities" in data: prop.amenities = json.dumps(data["amenities"])
     if "images" in data: prop.images = json.dumps(data["images"])
