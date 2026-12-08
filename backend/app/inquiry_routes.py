@@ -61,7 +61,7 @@ def received_inquiries():
 @inquiry_bp.route("/<int:inquiry_id>/status", methods=["PATCH"])
 @jwt_required()
 def update_inquiry_status(inquiry_id):
-    inquiry = Inquiry.query.get_or_404(inquiry_id)
+    inquiry = db.get_or_404(Inquiry, inquiry_id)
     user_id = int(get_jwt_identity())
     if inquiry.seller_id != user_id:
         return jsonify({"message": "Only the listing owner can update this inquiry"}), 403
