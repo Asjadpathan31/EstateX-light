@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask
+from flask import Flask, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_jwt_extended import JWTManager
 from flask_cors import CORS
@@ -8,14 +8,34 @@ from flask_bcrypt import Bcrypt
 from flask_migrate import Migrate
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from ipaddress import ip_address
 from .config import Config
+
+def get_client_ip():
+    """Use Render's documented first X-Forwarded-For address in production.
+
+    Render documents that inbound requests pass through Cloudflare and its load
+    balancers, and instructs applications to use X-Forwarded-For for the client
+    address. Local/test environments continue to use the socket address.
+    """
+    if os.getenv("RENDER", "").lower() == "true":
+        forwarded_for = request.headers.get("X-Forwarded-For", "")
+        if forwarded_for:
+            candidate = forwarded_for.split(",", 1)[0].strip()
+            try:
+                return str(ip_address(candidate))
+            except ValueError:
+                # Never accept an unvalidated header value as a limiter key.
+                pass
+    return get_remote_address()
+
 
 db = SQLAlchemy()
 jwt = JWTManager()
 bcrypt = Bcrypt()
 migrate = Migrate()
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=get_client_ip,
     default_limits=[],
     storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://'),
     headers_enabled=True,
