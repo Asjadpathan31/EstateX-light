@@ -29,8 +29,8 @@ def _has_seller_conflict(seller_id, when, exclude_id=None):
     query = PropertyAppointment.query.filter(
         PropertyAppointment.seller_id == seller_id,
         PropertyAppointment.status == "accepted",
-        PropertyAppointment.scheduled_at > start,
-        PropertyAppointment.scheduled_at < end,
+        PropertyAppointment.scheduled_at >= start,
+        PropertyAppointment.scheduled_at <= end,
     )
     if exclude_id is not None:
         query = query.filter(PropertyAppointment.id != exclude_id)
