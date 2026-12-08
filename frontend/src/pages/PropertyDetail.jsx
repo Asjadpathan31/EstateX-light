@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, Bed, Bath, Maximize2, Eye, Heart, Share2, Send, ArrowLeft, Check, ChevronLeft, ChevronRight, Star, CheckCircle, Calendar, Home } from 'lucide-react'
+import { MapPin, Bed, Bath, Maximize2, Eye, Heart, Share2, Send, ArrowLeft, Check, ChevronLeft, ChevronRight, Star, CheckCircle, Calendar, Home, Flag } from 'lucide-react'
 import API from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { getImg, TYPE_IMAGES } from '../utils/images'
@@ -31,6 +31,9 @@ export default function PropertyDetail() {
   const [subRev, setSubRev]   = useState(false)
   const [inquiryMessage, setInquiryMessage] = useState('')
   const [subInquiry, setSubInquiry] = useState(false)
+  const [reportReason, setReportReason] = useState('incorrect_information')
+  const [reportDetails, setReportDetails] = useState('')
+  const [subReport, setSubReport] = useState(false)
 
   useEffect(() => {
     Promise.all([
@@ -341,7 +344,35 @@ export default function PropertyDetail() {
                 </div>
               )}
 
-              {/* Private buyer-to-seller inquiry */}
+              {/* Property safety report */}
+            {user && prop.owner?.id !== user.id && (
+              <div className="card" style={{ borderRadius: 18, padding: 20, marginTop: 16 }}>
+                <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#0a1628', fontSize: '1rem', margin: '0 0 8px' }}><Flag size={16} color="#b45309" /> Report this listing</h3>
+                <p style={{ color: '#64748b', fontSize: '0.8rem', margin: '0 0 12px' }}>Think this property has misleading information or looks suspicious? Send a report to our moderation team.</p>
+                <select value={reportReason} onChange={e => setReportReason(e.target.value)} className="inp" style={{ padding: '10px 12px', borderRadius: 10, marginBottom: 9 }}>
+                  <option value="fraud">Fraud or scam</option>
+                  <option value="incorrect_information">Incorrect information</option>
+                  <option value="duplicate">Duplicate listing</option>
+                  <option value="spam">Spam</option>
+                  <option value="other">Other</option>
+                </select>
+                <textarea value={reportDetails} onChange={e => setReportDetails(e.target.value)} maxLength={1000} rows={3} placeholder="Add details (optional)" className="inp" style={{ padding: '10px 12px', borderRadius: 10, resize: 'vertical', marginBottom: 9 }} />
+                <button disabled={subReport} onClick={async () => {
+                  setSubReport(true)
+                  try {
+                    await API.post(`/reports/properties/${id}`, { reason: reportReason, details: reportDetails })
+                    setReportDetails('')
+                    toast.success('Report submitted for review')
+                  } catch (error) {
+                    toast.error(error.response?.data?.message || 'Could not submit report')
+                  } finally { setSubReport(false) }
+                }} className="btn btn-outline-amber" style={{ width: '100%', padding: 11, borderRadius: 11, cursor: subReport ? 'wait' : 'pointer' }}>
+                  {subReport ? 'Submitting…' : 'Submit Report'}
+                </button>
+              </div>
+            )}
+
+            {/* Private buyer-to-seller inquiry */}
               <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
                 {user && prop.owner?.id === user.id ? (
                   <p style={{ fontSize:'0.82rem', color:'#8694aa' }}>This listing belongs to your account.</p>
