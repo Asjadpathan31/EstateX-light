@@ -1,4 +1,4 @@
-FROM node:20-alpine AS frontend-build
+FROM node:20-slim AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm install
@@ -22,4 +22,4 @@ RUN useradd --create-home --shell /usr/sbin/nologin estatex \
 USER estatex
 
 WORKDIR /app/backend
-CMD ["gunicorn", "--bind", "0.0.0.0:10000", "run:app"]
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-10000} run:app"]
