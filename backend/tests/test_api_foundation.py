@@ -241,3 +241,54 @@ def test_property_owner_cannot_inquire_on_own_listing(client):
         "Authorization": f"Bearer {token}",
     }, json={"property_id": property_id, "message": "I want to contact myself."})
     assert response.status_code == 403
+
+
+
+def test_property_images_require_valid_https_urls_and_limit_count(client):
+    token = _create_user(client, "image-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "Image validation home",
+        "description": "A property used to validate image metadata.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+
+    for invalid_url in (
+        "http://example.com/photo.jpg",
+        "javascript:alert(1)",
+        "https:///missing-host.jpg",
+        "https://user:pass@example.com/photo.jpg",
+    ):
+        response = client.post("/api/properties/add", headers=headers,
+                               json={**base, "images": [invalid_url]})
+        assert response.status_code == 400
+        assert "images" in response.get_json()["errors"]
+
+    too_many = client.post("/api/properties/add", headers=headers,
+                           json={**base, "images": [f"https://img.example/{i}.jpg" for i in range(11)]})
+    assert too_many.status_code == 400
+    assert "images" in too_many.get_json()["errors"]
+
+    valid = client.post("/api/properties/add", headers=headers,
+                        json={**base, "images": ["https://images.example.com/home.jpg"]})
+    assert valid.status_code == 201
+    assert valid.get_json()["property"]["images"] == ["https://images.example.com/home.jpg"]
+
+
+def test_property_amenities_must_be_bounded_text(client):
+    token = _create_user(client, "amenity-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    response = client.post("/api/properties/add", headers=headers, json={
+        "title": "Amenity validation home",
+        "description": "A property used to validate amenity metadata.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+        "amenities": ["Lift", {"unexpected": "object"}],
+    })
+    assert response.status_code == 400
+    assert "amenities" in response.get_json()["errors"]
