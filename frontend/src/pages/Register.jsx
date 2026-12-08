@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 
 const RULES = [
   { l:'At least 8 characters', t:v=>v.length>=8 },
+  { l:'At most 72 UTF-8 bytes', t:v=>new TextEncoder().encode(v).length<=72 },
   { l:'Contains a number',     t:v=>/\d/.test(v) },
   { l:'Contains a letter',     t:v=>/[a-zA-Z]/.test(v) },
 ]
@@ -25,6 +26,7 @@ export default function Register() {
     if (!form.username.trim()||form.username.length<3) e.username='Name must be at least 3 chars'
     if (!form.email||!/\S+@\S+\.\S+/.test(form.email)) e.email='Enter a valid email'
     if (form.password.length<8) e.password='Password must be at least 8 characters'
+    else if (new TextEncoder().encode(form.password).length>72) e.password='Password must not exceed 72 UTF-8 bytes'
     if (form.password!==form.confirm) e.confirm='Passwords do not match'
     setErr(e); return !Object.keys(e).length
   }
