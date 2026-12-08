@@ -36,8 +36,9 @@ export default function Register() {
     e.preventDefault(); if (!validate()) return
     setLoading(true)
     try {
-      await register(form.username,form.email,form.password)
-      toast.success('Welcome to EstateX! 🏠'); navigate('/')
+      const result = await register(form.username,form.email,form.password)
+      toast.success(result.message || 'Check your email to verify your account.')
+      navigate('/login', { state: { notice: 'We sent a verification link to your email. Verify it before signing in.' } })
     } catch(ex) {
       const msg = ex.response?.data?.message||'Registration failed'
       toast.error(msg)
