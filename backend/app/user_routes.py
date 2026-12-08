@@ -8,6 +8,7 @@ user_bp = Blueprint("user", __name__)
 
 
 @user_bp.route("/profile", methods=["PUT"])
+@limiter.limit("10 per hour")
 @jwt_required()
 def update_profile():
     user = User.query.get_or_404(int(get_jwt_identity()))
