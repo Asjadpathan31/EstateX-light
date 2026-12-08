@@ -4,14 +4,32 @@ import axios from 'axios'
 // During local development, Vite proxies /api to Flask (see vite.config.js).
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
+function readCookie(name) {
+  if (typeof document === 'undefined') return null
+  const prefix = `${name}=`
+  const cookie = document.cookie.split('; ').find(item => item.startsWith(prefix))
+  return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null
+}
+
+function csrfTokenFor(config) {
+  const url = config.url || ''
+  return url.includes('/auth/refresh') || url.includes('/auth/logout')
+    ? readCookie('csrf_refresh_token')
+    : readCookie('csrf_access_token')
+}
+
 const API = axios.create({
   baseURL: API_BASE,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
 
 API.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
-  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`
+  const method = (config.method || 'get').toLowerCase()
+  if (!['get', 'head', 'options'].includes(method)) {
+    const csrfToken = csrfTokenFor(config)
+    if (csrfToken) config.headers['X-CSRF-TOKEN'] = csrfToken
+  }
   return config
 })
 
@@ -19,24 +37,28 @@ API.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config
-    if (error.response?.status === 401 && original && !original._retry) {
+    const url = original?.url || ''
+    const isAuthEndpoint = /\/auth\/(login|signup|refresh|logout)/.test(url)
+
+    if (error.response?.status === 401 && original && !original._retry && !isAuthEndpoint) {
       original._retry = true
-      const refreshToken = localStorage.getItem('refresh_token')
-      if (refreshToken) {
+      const refreshCsrf = readCookie('csrf_refresh_token')
+      if (refreshCsrf) {
         try {
-          const response = await axios.post(`${API_BASE}/auth/refresh`, {}, {
-            headers: { Authorization: `Bearer ${refreshToken}` },
-          })
-          localStorage.setItem('token', response.data.access_token)
-          if (response.data.refresh_token) localStorage.setItem('refresh_token', response.data.refresh_token)
-          original.headers = original.headers || {}
-          original.headers.Authorization = `Bearer ${response.data.access_token}`
+          await axios.post(
+            `${API_BASE}/auth/refresh`,
+            {},
+            {
+              withCredentials: true,
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': refreshCsrf },
+            },
+          )
           return API(original)
         } catch {
-          localStorage.removeItem('token')
-          localStorage.removeItem('refresh_token')
           if (window.location.pathname !== '/login') window.location.assign('/login')
         }
+      } else if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+        window.location.assign('/login')
       }
     }
     return Promise.reject(error)
