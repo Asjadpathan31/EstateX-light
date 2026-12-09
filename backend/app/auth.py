@@ -211,6 +211,7 @@ def refresh():
 
 
 @auth.route("/logout", methods=["POST"])
+@limiter.limit("20 per minute")
 @jwt_required(refresh=True)
 def logout():
     user_id = int(get_jwt_identity())
@@ -319,6 +320,7 @@ def reset_password():
 
 
 @auth.route("/csrf", methods=["GET"])
+@limiter.limit("60 per minute")
 def csrf_bootstrap():
     # CSRF values are safe to expose to the owning frontend via credentialed
     # CORS. JWT cookies remain HttpOnly and are never returned.
@@ -344,6 +346,7 @@ def csrf_bootstrap():
 
 
 @auth.route("/me", methods=["GET"])
+@limiter.limit("60 per minute")
 @jwt_required()
 def get_me():
     return jsonify(db.get_or_404(User, int(get_jwt_identity())).to_dict())
