@@ -43,6 +43,7 @@ def create_inquiry():
 
 
 @inquiry_bp.route("/sent", methods=["GET"])
+@limiter.limit("60 per minute")
 @jwt_required()
 def sent_inquiries():
     user_id = int(get_jwt_identity())
@@ -51,6 +52,7 @@ def sent_inquiries():
 
 
 @inquiry_bp.route("/inbox", methods=["GET"])
+@limiter.limit("60 per minute")
 @jwt_required()
 def received_inquiries():
     user_id = int(get_jwt_identity())
@@ -59,6 +61,7 @@ def received_inquiries():
 
 
 @inquiry_bp.route("/<int:inquiry_id>/status", methods=["PATCH"])
+@limiter.limit("30 per minute")
 @jwt_required()
 def update_inquiry_status(inquiry_id):
     inquiry = db.get_or_404(Inquiry, inquiry_id)
