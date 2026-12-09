@@ -124,6 +124,8 @@ The API applies request limits to high-risk write/authentication endpoints:
 - Property update/delete: 10 attempts per hour per client IP.
 - Save/unsave property: 30 attempts per minute per client IP.
 - Property report: 5 attempts per hour per client IP.
+- Admin report listing and audit-log listing: 60 attempts per minute per client IP.
+- Admin report status changes and property moderation: 30 attempts per minute per client IP.
 
 Flask-Limiter returns HTTP 429 when a limit is exceeded and includes standard rate-limit headers. By default, the limiter uses in-memory storage, which is suitable only as a basic single-process safeguard: counters are reset on restart and are not shared across multiple instances. For multi-instance production, configure `RATELIMIT_STORAGE_URI` to a managed Redis-compatible store. Do not treat in-memory limits as a complete anti-abuse system.
 
