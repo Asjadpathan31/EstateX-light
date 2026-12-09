@@ -2,12 +2,13 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
 from .models import Review, Property
-from . import db
+from . import db, limiter
 
 review_bp = Blueprint("review", __name__)
 
 
 @review_bp.route("/<int:property_id>", methods=["GET"])
+@limiter.limit("60 per minute")
 def get_reviews(property_id):
     db.get_or_404(Property, property_id)
     reviews = Review.query.filter_by(property_id=property_id).order_by(Review.created_at.desc()).all()
@@ -15,6 +16,7 @@ def get_reviews(property_id):
 
 
 @review_bp.route("/<int:property_id>", methods=["POST"])
+@limiter.limit("10 per hour")
 @jwt_required()
 def add_review(property_id):
     db.get_or_404(Property, property_id)
@@ -46,6 +48,7 @@ def add_review(property_id):
 
 
 @review_bp.route("/<int:review_id>", methods=["DELETE"])
+@limiter.limit("10 per hour")
 @jwt_required()
 def delete_review(review_id):
     review = db.get_or_404(Review, review_id)
