@@ -112,6 +112,7 @@ The API applies request limits to high-risk write/authentication endpoints:
 - Signup: 5 attempts per hour per client IP.
 - Login: 5 attempts per minute per client IP.
 - Refresh: 10 attempts per minute per client IP.
+- Logout: 20 attempts per minute; CSRF bootstrap and current-session lookup: 60 requests per minute per client IP.
 - Email verification resend: 3 attempts per hour per client IP.
 - Email verification: 10 attempts per hour per client IP.
 - Forgot password: 3 attempts per hour per client IP.
