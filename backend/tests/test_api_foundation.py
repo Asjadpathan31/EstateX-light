@@ -272,7 +272,10 @@ def test_property_images_require_valid_https_urls_and_limit_count(client):
     assert too_many.status_code == 400
     assert "images" in too_many.get_json()["errors"]
 
+    # Use a separate test client IP so the validation assertions above do not
+    # consume the create-property rate-limit budget for this success case.
     valid = client.post("/api/properties/add", headers=headers,
+                        environ_base={"REMOTE_ADDR": "192.0.2.10"},
                         json={**base, "images": ["https://images.example.com/home.jpg"]})
     assert valid.status_code == 201
     assert valid.get_json()["property"]["images"] == ["https://images.example.com/home.jpg"]
