@@ -1,7 +1,7 @@
 import json
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from . import db
+from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
 
 admin_bp = Blueprint("admin", __name__)
@@ -16,6 +16,7 @@ def _require_admin():
 
 @admin_bp.route("/reports", methods=["GET"])
 @jwt_required()
+@limiter.limit("60 per minute")
 def list_reports():
     if not _require_admin():
         return jsonify({"message": "Admin access required"}), 403
@@ -40,6 +41,7 @@ def list_reports():
 
 @admin_bp.route("/reports/<int:report_id>", methods=["PATCH"])
 @jwt_required()
+@limiter.limit("30 per minute")
 def update_report(report_id):
     admin = _require_admin()
     if not admin:
@@ -61,6 +63,7 @@ def update_report(report_id):
 
 @admin_bp.route("/properties/<int:property_id>/moderation", methods=["PATCH"])
 @jwt_required()
+@limiter.limit("30 per minute")
 def moderate_property(property_id):
     admin = _require_admin()
     if not admin:
@@ -86,6 +89,7 @@ def moderate_property(property_id):
 
 @admin_bp.route("/audit-logs", methods=["GET"])
 @jwt_required()
+@limiter.limit("60 per minute")
 def list_audit_logs():
     if not _require_admin():
         return jsonify({"message": "Admin access required"}), 403
