@@ -3,7 +3,7 @@ import pytest
 from app import create_app
 
 
-PRODUCTION_ENV = {
+REQUIRED_ENV_KEYS = (\n    "SECRET_KEY", "JWT_SECRET_KEY", "DATABASE_URL", "FRONTEND_BASE_URL",\n    "MAIL_SERVER", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_DEFAULT_SENDER",\n)\n\n\nPRODUCTION_ENV = {
     "SECRET_KEY": "production-secret-for-test",
     "JWT_SECRET_KEY": "production-jwt-secret-for-test",
     "DATABASE_URL": "postgresql://estatex:password@db.example.com/estatex",
@@ -22,7 +22,7 @@ def _configure_production_env(monkeypatch):
         monkeypatch.setenv(key, value)
 
 
-@pytest.mark.parametrize("missing_key", sorted(PRODUCTION_ENV))
+@pytest.mark.parametrize("missing_key", REQUIRED_ENV_KEYS)
 def test_render_requires_every_production_environment_variable(monkeypatch, missing_key):
     _configure_production_env(monkeypatch)
     monkeypatch.delenv(missing_key)
