@@ -92,6 +92,7 @@ def create_appointment():
 
 
 @appointment_bp.route("/sent", methods=["GET"])
+@limiter.limit("60 per minute")
 @jwt_required()
 def sent_appointments():
     user_id = int(get_jwt_identity())
@@ -102,6 +103,7 @@ def sent_appointments():
 
 
 @appointment_bp.route("/inbox", methods=["GET"])
+@limiter.limit("60 per minute")
 @jwt_required()
 def received_appointments():
     user_id = int(get_jwt_identity())
@@ -112,6 +114,7 @@ def received_appointments():
 
 
 @appointment_bp.route("/<int:appointment_id>", methods=["PATCH"])
+@limiter.limit("30 per minute")
 @jwt_required()
 def update_appointment(appointment_id):
     appointment = db.get_or_404(PropertyAppointment, appointment_id)
