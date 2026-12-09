@@ -63,3 +63,13 @@ def test_cleanup_command_removes_expired_and_old_used_tokens(cleanup_client):
     with app.app_context():
         remaining = {row.token_hash for row in AccountActionToken.query.all()}
         assert remaining == {"c" * 64, "d" * 64}
+
+    # The maintenance command is safe to schedule repeatedly: a second run
+    # should be a no-op and must leave still-valid tokens untouched.
+    rerun = app.test_cli_runner().invoke(args=["cleanup-account-action-tokens"])
+    assert rerun.exit_code == 0, rerun.output
+    assert "Deleted 0" in rerun.output
+
+    with app.app_context():
+        remaining_after_rerun = {row.token_hash for row in AccountActionToken.query.all()}
+        assert remaining_after_rerun == {"c" * 64, "d" * 64}
