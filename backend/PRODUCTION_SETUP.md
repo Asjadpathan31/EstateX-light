@@ -118,8 +118,9 @@ The API applies request limits to high-risk write/authentication endpoints:
 - Password reset: 5 attempts per hour per client IP.
 - Password change: 5 attempts per hour per client IP.
 - Profile update: 10 attempts per hour per client IP.
-- New inquiry: 5 attempts per minute per client IP.
-- New appointment request: 5 attempts per minute per client IP.
+- New inquiry: 5 attempts per minute per client IP; inquiry inbox/sent/status routes: 60 reads or 30 status changes per minute per client IP.
+- New appointment request: 5 attempts per minute per client IP; appointment inbox/sent routes: 60 reads per minute and appointment status changes: 30 per minute per client IP.
+- Review listing reads: 60 per minute; review create/delete: 10 per hour per client IP.
 - New property listing: 5 attempts per hour per client IP.
 - Property update/delete: 10 attempts per hour per client IP.
 - Save/unsave property: 30 attempts per minute per client IP.
