@@ -25,6 +25,9 @@ services:
         sync: false
       - key: MAIL_DEFAULT_SENDER
         sync: false
+      # Optional managed Redis URL for shared rate-limit counters in multi-instance deployments.
+      - key: RATELIMIT_STORAGE_URI
+        sync: false
       - key: MAIL_PORT
         value: "587"
       - key: MAIL_USE_TLS
