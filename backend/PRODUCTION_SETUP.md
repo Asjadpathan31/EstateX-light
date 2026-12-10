@@ -80,7 +80,7 @@ All inquiry routes require a valid access token:
 
 Public property payloads and inquiry records do not expose email addresses or phone numbers. The current inquiry workflow is an in-app lead/message record; email/push notifications and real-time chat are not implemented yet.
 
-Property deletion through `DELETE /api/properties/delete/<id>` archives the listing by setting `is_available=false`; it does not physically delete the row. Archived listings disappear from public search, detail pages, the owner's active listings, and saved-property results. Inquiry, appointment, review, report, and moderation history remains attached for support and audit purposes. New reviews are rejected for archived listings, and sellers cannot accept or reschedule pending visits after archiving; buyers can still cancel their existing visit requests.
+Property deletion through `DELETE /api/properties/delete/<id>` archives the listing by setting `is_available=false`; it does not physically delete the row. Archived listings disappear from public search, detail pages, the owner's active listings, and saved-property results. Inquiry, appointment, review, report, and moderation history remains attached for support and audit purposes. New reviews are rejected and hidden for archived listings. Sellers cannot accept or reschedule pending visits after archiving, and buyers cannot accept a previously proposed reschedule after archiving; buyers can still cancel their existing visit requests.
 
 ## Deployment order
 
