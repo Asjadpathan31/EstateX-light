@@ -1,6 +1,6 @@
 def _create_user(client, email):
     response = client.post("/api/auth/signup", json={
-        "username": "Test User",
+        "username": f"Test {email.split('@', 1)[0]}",
         "email": email,
         "password": "strong-pass-123",
     })
