@@ -289,3 +289,32 @@ def test_appointment_rejects_invalid_notes(client):
             "note": invalid_note,
         })
         assert response.status_code == 400
+
+
+def test_archived_listing_cannot_accept_or_reschedule_pending_visits(client):
+    seller = _register(client, "archived-visit-seller@example.com")
+    buyer = _register(client, "archived-visit-buyer@example.com")
+    property_id = _listing(client, seller)
+
+    created = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {buyer}",
+    }, json={"property_id": property_id, "scheduled_at": _future_time()})
+    assert created.status_code == 201
+    appointment_id = created.get_json()["appointment"]["id"]
+
+    archived = client.delete(f"/api/properties/delete/{property_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    })
+    assert archived.status_code == 200
+
+    for action in ("accept", "propose_reschedule"):
+        response = client.patch(f"/api/appointments/{appointment_id}", headers={
+            "Authorization": f"Bearer {seller}",
+        }, json={"action": action, "proposed_at": _future_time(3)})
+        assert response.status_code == 409
+
+    inbox = client.get("/api/appointments/inbox", headers={
+        "Authorization": f"Bearer {seller}",
+    })
+    assert inbox.status_code == 200
+    assert inbox.get_json()[0]["status"] == "requested"
