@@ -118,3 +118,60 @@ def test_admin_moderation_writes_audit_log(client, app):
     assert payload["logs"][0]["action"] == "property_moderated"
     assert payload["logs"][0]["before"]["is_verified"] is False
     assert payload["logs"][0]["after"]["is_verified"] is True
+
+
+def test_report_endpoint_rejects_malformed_and_invalid_report_payloads(client):
+    owner = _create_user(client, "report-validation-owner@example.com")
+    buyer = _create_user(client, "report-validation-buyer@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+    headers = {"Authorization": f"Bearer {buyer['access_token']}"}
+
+    malformed = client.post(f"/api/reports/properties/{listing_id}", headers=headers,
+                             json=["not", "an", "object"])
+    invalid_reason = client.post(f"/api/reports/properties/{listing_id}", headers=headers,
+                                 json={"reason": "made_up_reason"})
+    non_text_details = client.post(f"/api/reports/properties/{listing_id}", headers=headers,
+                                   json={"reason": "other", "details": 123})
+    oversized_details = client.post(f"/api/reports/properties/{listing_id}", headers=headers,
+                                    json={"reason": "other", "details": "x" * 1001})
+
+    assert malformed.status_code == 400
+    assert invalid_reason.status_code == 400
+    assert non_text_details.status_code == 400
+    assert oversized_details.status_code == 400
+
+
+def test_admin_report_and_moderation_endpoints_reject_invalid_values(client, app):
+    owner = _create_user(client, "invalid-moderation-owner@example.com")
+    buyer = _create_user(client, "invalid-moderation-buyer@example.com")
+    admin = _create_user(client, "invalid-moderation-admin@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+    report = client.post(f"/api/reports/properties/{listing_id}", headers={
+        "Authorization": f"Bearer {buyer['access_token']}",
+    }, json={"reason": "spam"})
+    assert report.status_code == 201
+    report_id = report.get_json()["report"]["id"]
+
+    from app import db
+    from app.models import User
+    with app.app_context():
+        user = User.query.filter_by(email="invalid-moderation-admin@example.com").first()
+        user.role = "admin"
+        db.session.commit()
+
+    headers = {"Authorization": f"Bearer {admin['access_token']}"}
+    invalid_report_status = client.patch(f"/api/admin/reports/{report_id}", headers=headers,
+                                         json={"status": "open"})
+    invalid_moderation_value = client.patch(
+        f"/api/admin/properties/{listing_id}/moderation",
+        headers=headers,
+        json={"is_featured": "true"},
+    )
+    unknown_moderation_field = client.patch(
+        f"/api/admin/properties/{listing_id}/moderation",
+        headers=headers,
+        json={"is_deleted": True},
+    )
+    assert invalid_report_status.status_code == 400
+    assert invalid_moderation_value.status_code == 400
+    assert unknown_moderation_field.status_code == 400
