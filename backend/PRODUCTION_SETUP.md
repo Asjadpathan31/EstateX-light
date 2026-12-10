@@ -168,7 +168,7 @@ Expired email-verification and password-reset tokens can be removed with the Fla
 flask --app run:app cleanup-account-action-tokens
 ```
 
-The command deletes all expired action tokens, used action tokens older than seven days, and JWT revocation records older than the configured refresh-token lifetime plus a one-day safety margin. This keeps the blocklist bounded without removing records while their tokens could still be valid. It does not expose a public HTTP endpoint. Schedule it once daily using the hosting platform's cron/job facility after deployment, and monitor the job's exit status. The command is safe to rerun; it reports the number of rows deleted from each table.
+The command deletes all expired action tokens, used action tokens older than seven days, and JWT revocation records older than the configured refresh-token lifetime plus a one-day safety margin. This keeps the blocklist bounded without removing records while their tokens could still be valid. Migration `0011_revoked_token_cleanup_index` adds an index on `revoked_tokens.revoked_at` so the retention scan can efficiently locate old records as the table grows. It does not expose a public HTTP endpoint. Schedule it once daily using the hosting platform's cron/job facility after deployment, and monitor the job's exit status. The command is safe to rerun; it reports the number of rows deleted from each table.
 
 ## Refresh-token security
 
