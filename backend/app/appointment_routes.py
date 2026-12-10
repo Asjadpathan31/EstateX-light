@@ -125,6 +125,11 @@ def update_appointment(appointment_id):
     action = data.get("action")
 
     if user_id == appointment.seller_id:
+        if (
+            not appointment.property_listing.is_available
+            and action in ("accept", "propose_reschedule")
+        ):
+            return jsonify({"message": "This listing is archived; new visit arrangements are disabled"}), 409
         if appointment.status != "requested":
             return jsonify({"message": "Only requested visits can be managed by the owner"}), 409
         if action == "accept":
