@@ -318,3 +318,36 @@ def test_archived_listing_cannot_accept_or_reschedule_pending_visits(client):
     })
     assert inbox.status_code == 200
     assert inbox.get_json()[0]["status"] == "requested"
+
+
+def test_buyer_cannot_accept_reschedule_proposal_after_listing_archive(client):
+    seller = _register(client, "archived-proposal-seller@example.com")
+    buyer = _register(client, "archived-proposal-buyer@example.com")
+    property_id = _listing(client, seller)
+
+    created = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {buyer}",
+    }, json={"property_id": property_id, "scheduled_at": _future_time(2)})
+    assert created.status_code == 201
+    appointment_id = created.get_json()["appointment"]["id"]
+
+    proposed = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"action": "propose_reschedule", "proposed_at": _future_time(4)})
+    assert proposed.status_code == 200
+
+    archived = client.delete(f"/api/properties/delete/{property_id}", headers={
+        "Authorization": f"Bearer {seller}",
+    })
+    assert archived.status_code == 200
+
+    accepted = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {buyer}",
+    }, json={"action": "accept_proposal"})
+    assert accepted.status_code == 409
+
+    cancelled = client.patch(f"/api/appointments/{appointment_id}", headers={
+        "Authorization": f"Bearer {buyer}",
+    }, json={"action": "cancel"})
+    assert cancelled.status_code == 200
+    assert cancelled.get_json()["appointment"]["status"] == "cancelled"
