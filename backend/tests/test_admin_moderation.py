@@ -175,3 +175,55 @@ def test_admin_report_and_moderation_endpoints_reject_invalid_values(client, app
     assert invalid_report_status.status_code == 400
     assert invalid_moderation_value.status_code == 400
     assert unknown_moderation_field.status_code == 400
+
+
+def test_deleting_listing_archives_it_and_preserves_inquiry_and_report_history(client, app):
+    owner = _create_user(client, "archive-owner@example.com")
+    buyer = _create_user(client, "archive-buyer@example.com")
+    admin = _create_user(client, "archive-admin@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+
+    buyer_headers = {"Authorization": f"Bearer {buyer['access_token']}"}
+    owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+
+    inquiry = client.post("/api/inquiries/", headers=buyer_headers, json={
+        "property_id": listing_id,
+        "message": "I am interested in this property. Please contact me.",
+    })
+    assert inquiry.status_code == 201
+
+    report = client.post(f"/api/reports/properties/{listing_id}", headers=buyer_headers, json={
+        "reason": "incorrect_information",
+        "details": "Please verify the listing details.",
+    })
+    assert report.status_code == 201
+
+    saved = client.post(f"/api/properties/save/{listing_id}", headers=buyer_headers)
+    assert saved.status_code == 200
+    removed = client.delete(f"/api/properties/delete/{listing_id}", headers=owner_headers)
+    assert removed.status_code == 200
+    assert removed.get_json()["archived"] is True
+
+    assert client.get(f"/api/properties/{listing_id}").status_code == 404
+    assert client.get("/api/properties/my-listings", headers=owner_headers).get_json() == []
+    assert client.get("/api/properties/saved", headers=buyer_headers).get_json() == []
+
+    inbox = client.get("/api/inquiries/inbox", headers=owner_headers)
+    assert inbox.status_code == 200
+    assert len(inbox.get_json()) == 1
+    assert inbox.get_json()[0]["property"]["id"] == listing_id
+
+    from app import db
+    from app.models import User
+    with app.app_context():
+        user = User.query.filter_by(email="archive-admin@example.com").first()
+        user.role = "admin"
+        db.session.commit()
+
+    reports = client.get("/api/admin/reports", headers={
+        "Authorization": f"Bearer {admin['access_token']}",
+    })
+    assert reports.status_code == 200
+    assert reports.get_json()["total"] == 1
+    assert reports.get_json()["reports"][0]["property"]["id"] == listing_id
+    assert reports.get_json()["reports"][0]["property"]["is_available"] is False
