@@ -19,7 +19,7 @@ def get_reviews(property_id):
 @limiter.limit("10 per hour")
 @jwt_required()
 def add_review(property_id):
-    db.get_or_404(Property, property_id)
+    prop = Property.query.filter_by(id=property_id, is_available=True).first_or_404()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
