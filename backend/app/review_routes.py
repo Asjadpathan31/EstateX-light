@@ -10,7 +10,7 @@ review_bp = Blueprint("review", __name__)
 @review_bp.route("/<int:property_id>", methods=["GET"])
 @limiter.limit("60 per minute")
 def get_reviews(property_id):
-    db.get_or_404(Property, property_id)
+    Property.query.filter_by(id=property_id, is_available=True).first_or_404()
     reviews = Review.query.filter_by(property_id=property_id).order_by(Review.created_at.desc()).all()
     return jsonify([r.to_dict() for r in reviews])
 
