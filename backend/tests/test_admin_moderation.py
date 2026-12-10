@@ -204,6 +204,12 @@ def test_deleting_listing_archives_it_and_preserves_inquiry_and_report_history(c
     assert removed.status_code == 200
     assert removed.get_json()["archived"] is True
 
+    archived_review = client.post(f"/api/reviews/{listing_id}", headers=buyer_headers, json={
+        "rating": 5,
+        "comment": "This review should not be accepted for an archived listing.",
+    })
+    assert archived_review.status_code == 404
+
     assert client.get(f"/api/properties/{listing_id}").status_code == 404
     assert client.get("/api/properties/my-listings", headers=owner_headers).get_json() == []
     assert client.get("/api/properties/saved", headers=buyer_headers).get_json() == []
