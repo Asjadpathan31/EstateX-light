@@ -250,3 +250,42 @@ def test_concurrent_accepts_cannot_claim_the_same_seller_slot(app, client, monke
         statuses = [first.result(timeout=20), second.result(timeout=20)]
 
     assert sorted(statuses) == [200, 409]
+
+
+
+def test_appointment_rejects_malformed_payload_and_invalid_property_ids(client):
+    seller = _register(client, "visit-invalid-payload-seller@example.com")
+    buyer = _register(client, "visit-invalid-payload-buyer@example.com")
+    property_id = _listing(client, seller)
+    headers = {"Authorization": f"Bearer {buyer}"}
+
+    malformed = client.post("/api/appointments/", headers=headers, json=["not", "an", "object"])
+    assert malformed.status_code == 400
+
+    for invalid_id in (True, 0, -1, "not-a-number"):
+        response = client.post("/api/appointments/", headers=headers, json={
+            "property_id": invalid_id,
+            "scheduled_at": _future_time(),
+        })
+        assert response.status_code == 400
+
+    valid = client.post("/api/appointments/", headers=headers, json={
+        "property_id": property_id,
+        "scheduled_at": _future_time(),
+    })
+    assert valid.status_code == 201
+
+
+def test_appointment_rejects_invalid_notes(client):
+    seller = _register(client, "visit-invalid-note-seller@example.com")
+    buyer = _register(client, "visit-invalid-note-buyer@example.com")
+    property_id = _listing(client, seller)
+    headers = {"Authorization": f"Bearer {buyer}"}
+
+    for invalid_note in (123, "x" * 1001):
+        response = client.post("/api/appointments/", headers=headers, json={
+            "property_id": property_id,
+            "scheduled_at": _future_time(),
+            "note": invalid_note,
+        })
+        assert response.status_code == 400
