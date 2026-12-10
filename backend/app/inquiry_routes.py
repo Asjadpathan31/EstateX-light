@@ -14,10 +14,17 @@ def create_inquiry():
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
 
-    try:
-        property_id = int(data.get("property_id"))
-    except (TypeError, ValueError):
-        return jsonify({"message": "A valid property_id is required"}), 400
+    raw_property_id = data.get("property_id")
+    if isinstance(raw_property_id, bool):
+        return jsonify({"message": "A valid positive property_id is required"}), 400
+    if isinstance(raw_property_id, int):
+        property_id = raw_property_id
+    elif isinstance(raw_property_id, str) and raw_property_id.isdecimal():
+        property_id = int(raw_property_id)
+    else:
+        return jsonify({"message": "A valid positive property_id is required"}), 400
+    if property_id <= 0:
+        return jsonify({"message": "A valid positive property_id is required"}), 400
 
     message = data.get("message")
     if not isinstance(message, str):
