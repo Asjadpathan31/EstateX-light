@@ -8,6 +8,7 @@ REQUIRED_ENV_KEYS = (
     "JWT_SECRET_KEY",
     "DATABASE_URL",
     "FRONTEND_BASE_URL",
+    "FRONTEND_ORIGINS",
     "MAIL_SERVER",
     "MAIL_USERNAME",
     "MAIL_PASSWORD",
@@ -19,6 +20,7 @@ PRODUCTION_ENV = {
     "JWT_SECRET_KEY": "production-jwt-secret-for-test",
     "DATABASE_URL": "postgresql://estatex:password@db.example.com/estatex",
     "FRONTEND_BASE_URL": "https://estatex.example.com",
+    "FRONTEND_ORIGINS": "https://estatex.example.com",
     "MAIL_SERVER": "smtp.example.com",
     "MAIL_USERNAME": "estatex@example.com",
     "MAIL_PASSWORD": "smtp-test-password",
@@ -63,4 +65,12 @@ def test_render_requires_smtp_starttls(monkeypatch):
     monkeypatch.setenv("MAIL_USE_TLS", "false")
 
     with pytest.raises(RuntimeError, match="STARTTLS"):
+        create_app()
+
+
+def test_render_rejects_http_frontend_origin(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("FRONTEND_ORIGINS", "http://estatex.example.com")
+
+    with pytest.raises(RuntimeError, match="FRONTEND_ORIGINS.*HTTPS"):
         create_app()
