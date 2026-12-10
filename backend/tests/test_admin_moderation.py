@@ -234,3 +234,22 @@ def test_deleting_listing_archives_it_and_preserves_inquiry_and_report_history(c
     assert reports.get_json()["total"] == 1
     assert reports.get_json()["reports"][0]["property"]["id"] == listing_id
     assert reports.get_json()["reports"][0]["property"]["is_available"] is False
+
+
+def test_only_listing_owner_can_archive_a_property(client):
+    owner = _create_user(client, "archive-auth-owner@example.com")
+    outsider = _create_user(client, "archive-auth-outsider@example.com")
+    listing_id = _create_listing(client, owner["access_token"])
+
+    forbidden = client.delete(f"/api/properties/delete/{listing_id}", headers={
+        "Authorization": f"Bearer {outsider['access_token']}",
+    })
+    assert forbidden.status_code == 403
+    assert client.get(f"/api/properties/{listing_id}").status_code == 200
+
+    archived = client.delete(f"/api/properties/delete/{listing_id}", headers={
+        "Authorization": f"Bearer {owner['access_token']}",
+    })
+    assert archived.status_code == 200
+    assert archived.get_json()["archived"] is True
+    assert client.get(f"/api/properties/{listing_id}").status_code == 404
