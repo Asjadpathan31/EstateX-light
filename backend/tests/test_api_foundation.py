@@ -78,3 +78,620 @@ def test_public_listing_does_not_expose_seller_contact_details(client):
     assert listing["owner"]["username"] == "Property Owner"
     assert "email" not in listing["owner"]
     assert "phone" not in listing["owner"]
+
+
+def _create_user(client, email):
+    response = client.post("/api/auth/signup", json={
+        "username": "API Tester",
+        "email": email,
+        "password": "strongpass123",
+    })
+    return response.get_json()["access_token"]
+
+
+def _create_property(client, token):
+    return client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Validated home",
+        "description": "A property used for API tests",
+        "price": 2500000,
+        "location": "Kothrud",
+        "city": "Pune",
+        "property_type": "apartment",
+        "listing_type": "sell",
+    })
+
+
+def test_auth_endpoints_reject_malformed_payloads(client):
+    assert client.post("/api/auth/signup", data="not-json").status_code == 400
+    assert client.post("/api/auth/login", json={"email": [], "password": "x"}).status_code == 400
+
+
+def test_property_creation_rejects_invalid_values(client):
+    token = _create_user(client, "invalid-property@example.com")
+    response = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Bad price",
+        "description": "Invalid property",
+        "price": -100,
+        "location": "Pune",
+        "city": "Pune",
+        "property_type": "apartment",
+    })
+    assert response.status_code == 400
+    assert "price" in response.get_json()["errors"]
+
+
+def test_property_update_is_owner_only(client):
+    owner_token = _create_user(client, "owner2@example.com")
+    other_token = _create_user(client, "other@example.com")
+    created = _create_property(client, owner_token)
+    property_id = created.get_json()["property"]["id"]
+    response = client.put(f"/api/properties/update/{property_id}", headers={
+        "Authorization": f"Bearer {other_token}",
+    }, json={"title": "Hijacked title"})
+    assert response.status_code == 403
+
+
+def test_duplicate_reviews_are_rejected(client):
+    token = _create_user(client, "reviewer@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    first = client.post(f"/api/reviews/{property_id}", headers=headers,
+                        json={"rating": 5, "comment": "Looks good"})
+    second = client.post(f"/api/reviews/{property_id}", headers=headers,
+                         json={"rating": 4, "comment": "Second review"})
+    assert first.status_code == 201
+    assert second.status_code == 409
+
+
+def test_save_endpoint_toggles_saved_property(client, app):
+    from app.models import SavedProperty
+    token = _create_user(client, "saver@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
+    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
+    with app.app_context():
+        assert SavedProperty.query.filter_by(property_id=property_id).count() == 0
+
+
+def test_database_rejects_duplicate_saved_property_pair(client, app):
+    from sqlalchemy.exc import IntegrityError
+    from app import db
+    from app.models import SavedProperty
+    token = _create_user(client, "unique-save@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
+
+    with app.app_context():
+        user_id = 1
+        db.session.add(SavedProperty(user_id=user_id, property_id=property_id))
+        try:
+            db.session.commit()
+            assert False, "The database should reject a duplicate save pair"
+        except IntegrityError:
+            db.session.rollback()
+
+
+def test_database_rejects_duplicate_review_pair(client, app):
+    from sqlalchemy.exc import IntegrityError
+    from app import db
+    from app.models import Review
+    token = _create_user(client, "unique-review@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post(f"/api/reviews/{property_id}", headers=headers,
+                       json={"rating": 5, "comment": "First review"}).status_code == 201
+
+    with app.app_context():
+        db.session.add(Review(user_id=1, property_id=property_id, rating=4, comment="Duplicate"))
+        try:
+            db.session.commit()
+            assert False, "The database should reject a duplicate review pair"
+        except IntegrityError:
+            db.session.rollback()
+
+
+def test_private_inquiry_flow_and_owner_only_status_updates(client):
+    owner_token = _create_user(client, "inquiry-owner@example.com")
+    buyer_token = _create_user(client, "inquiry-buyer@example.com")
+    created = _create_property(client, owner_token)
+    property_id = created.get_json()["property"]["id"]
+    buyer_headers = {"Authorization": f"Bearer {buyer_token}"}
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+
+    sent = client.post("/api/inquiries/", headers=buyer_headers, json={
+        "property_id": property_id,
+        "message": "I am interested. Is the property available for a visit?",
+    })
+    assert sent.status_code == 201
+    inquiry_id = sent.get_json()["inquiry"]["id"]
+
+    inbox = client.get("/api/inquiries/inbox", headers=owner_headers)
+    sent_items = client.get("/api/inquiries/sent", headers=buyer_headers)
+    assert inbox.status_code == 200
+    assert sent_items.status_code == 200
+    assert inbox.get_json()[0]["message"].startswith("I am interested")
+    assert sent_items.get_json()[0]["property"]["id"] == property_id
+    assert "email" not in inbox.get_json()[0]["buyer"]
+    assert "phone" not in inbox.get_json()[0]["buyer"]
+
+    denied = client.patch(f"/api/inquiries/{inquiry_id}/status", headers=buyer_headers,
+                          json={"status": "contacted"})
+    assert denied.status_code == 403
+    updated = client.patch(f"/api/inquiries/{inquiry_id}/status", headers=owner_headers,
+                           json={"status": "contacted"})
+    assert updated.status_code == 200
+    assert updated.get_json()["inquiry"]["status"] == "contacted"
+
+
+def test_property_owner_cannot_inquire_on_own_listing(client):
+    token = _create_user(client, "self-inquiry@example.com")
+    created = _create_property(client, token)
+    property_id = created.get_json()["property"]["id"]
+    response = client.post("/api/inquiries/", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={"property_id": property_id, "message": "I want to contact myself."})
+    assert response.status_code == 403
+
+
+
+def test_property_images_require_valid_https_urls_and_limit_count(client):
+    token = _create_user(client, "image-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "Image validation home",
+        "description": "A property used to validate image metadata.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+
+    for invalid_url in (
+        "http://example.com/photo.jpg",
+        "javascript:alert(1)",
+        "https:///missing-host.jpg",
+        "https://user:pass@example.com/photo.jpg",
+    ):
+        response = client.post("/api/properties/add", headers=headers,
+                               json={**base, "images": [invalid_url]})
+        assert response.status_code == 400
+        assert "images" in response.get_json()["errors"]
+
+    too_many = client.post("/api/properties/add", headers=headers,
+                           json={**base, "images": [f"https://img.example/{i}.jpg" for i in range(11)]})
+    assert too_many.status_code == 400
+    assert "images" in too_many.get_json()["errors"]
+
+    # Use a separate test client IP so the validation assertions above do not
+    # consume the create-property rate-limit budget for this success case.
+    valid = client.post("/api/properties/add", headers=headers,
+                        environ_base={"REMOTE_ADDR": "192.0.2.10"},
+                        json={**base, "images": ["https://images.example.com/home.jpg"]})
+    assert valid.status_code == 201
+    assert valid.get_json()["property"]["images"] == ["https://images.example.com/home.jpg"]
+
+
+def test_property_amenities_must_be_bounded_text(client):
+    token = _create_user(client, "amenity-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    response = client.post("/api/properties/add", headers=headers, json={
+        "title": "Amenity validation home",
+        "description": "A property used to validate amenity metadata.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+        "amenities": ["Lift", {"unexpected": "object"}],
+    })
+    assert response.status_code == 400
+    assert "amenities" in response.get_json()["errors"]
+
+
+def test_password_change_revokes_current_access_token_and_allows_new_login(client):
+    signup = client.post("/api/auth/signup", json={
+        "username": "Password Change User",
+        "email": "password-change@example.com",
+        "password": "oldpassword123",
+    })
+    access_token = signup.get_json()["access_token"]
+    response = client.put("/api/users/change-password", headers={
+        "Authorization": f"Bearer {access_token}",
+    }, json={"old_password": "oldpassword123", "new_password": "newpassword456"})
+    assert response.status_code == 200
+
+    old_session = client.get("/api/auth/me", headers={
+        "Authorization": f"Bearer {access_token}",
+    })
+    assert old_session.status_code == 401
+
+    old_refresh_session = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {signup.get_json()['refresh_token']}",
+    })
+    assert old_refresh_session.status_code == 401
+
+    old_password_login = client.post("/api/auth/login", json={
+        "email": "password-change@example.com",
+        "password": "oldpassword123",
+    })
+    assert old_password_login.status_code == 401
+
+    new_password_login = client.post("/api/auth/login", json={
+        "email": "password-change@example.com",
+        "password": "newpassword456",
+    })
+    assert new_password_login.status_code == 200
+    assert new_password_login.get_json()["access_token"]
+
+
+def test_password_change_rejects_wrong_current_password(client):
+    token = _create_user(client, "wrong-current-password@example.com")
+    response = client.put("/api/users/change-password", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={"old_password": "incorrect-password", "new_password": "newpassword456"})
+    assert response.status_code == 401
+
+
+
+def test_refresh_token_rotation_rejects_reuse_of_previous_token(client):
+    signup = client.post("/api/auth/signup", json={
+        "username": "Rotation User",
+        "email": "rotation@example.com",
+        "password": "strongpass123",
+    })
+    original_refresh = signup.get_json()["refresh_token"]
+
+    rotated = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {original_refresh}",
+    })
+    assert rotated.status_code == 200
+    replacement_refresh = rotated.get_json()["refresh_token"]
+    assert replacement_refresh != original_refresh
+
+    replay = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {original_refresh}",
+    })
+    assert replay.status_code == 401
+
+    replacement_works = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {replacement_refresh}",
+    })
+    assert replacement_works.status_code == 200
+
+
+def test_logout_revokes_refresh_token(client):
+    signup = client.post("/api/auth/signup", json={
+        "username": "Logout User",
+        "email": "logout@example.com",
+        "password": "strongpass123",
+    })
+    refresh_token = signup.get_json()["refresh_token"]
+
+    logout = client.post("/api/auth/logout", headers={
+        "Authorization": f"Bearer {refresh_token}",
+    })
+    assert logout.status_code == 200
+
+    replay = client.post("/api/auth/refresh", headers={
+        "Authorization": f"Bearer {refresh_token}",
+    })
+    assert replay.status_code == 401
+
+
+
+def test_profile_avatar_requires_safe_https_url(client):
+    token = _create_user(client, "avatar-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for invalid_avatar in (
+        "http://images.example.com/avatar.jpg",
+        "javascript:alert(1)",
+        "https:///missing-host.jpg",
+        "https://user:pass@images.example.com/avatar.jpg",
+    ):
+        response = client.put("/api/users/profile", headers=headers,
+                              json={"avatar": invalid_avatar})
+        assert response.status_code == 400
+
+    valid = client.put("/api/users/profile", headers=headers, json={
+        "avatar": "https://images.example.com/avatar.jpg",
+    })
+    assert valid.status_code == 200
+    assert valid.get_json()["user"]["avatar"] == "https://images.example.com/avatar.jpg"
+
+    cleared = client.put("/api/users/profile", headers=headers, json={"avatar": None})
+    assert cleared.status_code == 200
+    assert cleared.get_json()["user"]["avatar"] is None
+
+
+
+def test_password_change_is_rate_limited(client):
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.77"
+    token = _create_user(client, "password-rate-limit@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for _ in range(5):
+        response = client.put("/api/users/change-password", headers=headers, json={
+            "old_password": "wrong-password",
+            "new_password": "newpassword456",
+        })
+        assert response.status_code == 401
+
+    limited = client.put("/api/users/change-password", headers=headers, json={
+        "old_password": "wrong-password",
+        "new_password": "newpassword456",
+    })
+    assert limited.status_code == 429
+
+
+
+def test_profile_updates_are_rate_limited(client):
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.78"
+    token = _create_user(client, "profile-rate-limit@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for attempt in range(10):
+        response = client.put("/api/users/profile", headers=headers, json={
+            "bio": f"Profile update {attempt}",
+        })
+        assert response.status_code == 200
+
+    limited = client.put("/api/users/profile", headers=headers, json={
+        "bio": "This request should be rate limited",
+    })
+    assert limited.status_code == 429
+
+
+
+def test_login_is_rate_limited(client):
+    _create_user(client, "login-rate-limit@example.com")
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.79"
+
+    for _ in range(5):
+        response = client.post("/api/auth/login", json={
+            "email": "login-rate-limit@example.com",
+            "password": "incorrect-password",
+        })
+        assert response.status_code == 401
+
+    limited = client.post("/api/auth/login", json={
+        "email": "login-rate-limit@example.com",
+        "password": "incorrect-password",
+    })
+    assert limited.status_code == 429
+
+
+def test_signup_is_rate_limited(client):
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.80"
+
+    for attempt in range(5):
+        response = client.post("/api/auth/signup", json={
+            "username": f"Rate Limit User {attempt}",
+            "email": f"signup-limit-{attempt}@example.com",
+            "password": "strongpassword123",
+        })
+        assert response.status_code == 201
+
+    limited = client.post("/api/auth/signup", json={
+        "username": "Blocked Signup",
+        "email": "signup-limit-blocked@example.com",
+        "password": "strongpassword123",
+    })
+    assert limited.status_code == 429
+
+
+
+def test_appointment_conflict_includes_exactly_30_minute_boundary(client, app):
+    from datetime import datetime, timedelta
+    from app import db
+    from app.models import User, PropertyAppointment
+    from app.appointment_routes import _has_seller_conflict
+
+    seller_token = _create_user(client, "appointment-seller@example.com")
+    buyer_token = _create_user(client, "appointment-buyer@example.com")
+    created = _create_property(client, seller_token)
+    property_id = created.get_json()["property"]["id"]
+
+    with app.app_context():
+        seller = User.query.filter_by(email="appointment-seller@example.com").first()
+        buyer = User.query.filter_by(email="appointment-buyer@example.com").first()
+        accepted_time = datetime.utcnow() + timedelta(days=2)
+        accepted = PropertyAppointment(
+            scheduled_at=accepted_time,
+            status="accepted",
+            buyer_id=buyer.id,
+            seller_id=seller.id,
+            property_id=property_id,
+        )
+        db.session.add(accepted)
+        db.session.commit()
+
+        assert _has_seller_conflict(seller.id, accepted_time + timedelta(minutes=30))
+        assert _has_seller_conflict(seller.id, accepted_time - timedelta(minutes=30))
+        assert not _has_seller_conflict(seller.id, accepted_time + timedelta(minutes=30, seconds=1))
+
+
+
+def test_admin_moderation_requires_admin_and_writes_audit_log(client, app):
+    from app import db
+    from app.models import User
+
+    admin_token = _create_user(client, "moderation-admin@example.com")
+    seller_token = _create_user(client, "moderation-seller@example.com")
+    property_id = _create_property(client, seller_token).get_json()["property"]["id"]
+
+    denied = client.get("/api/admin/reports", headers={
+        "Authorization": f"Bearer {seller_token}",
+    })
+    assert denied.status_code == 403
+
+    with app.app_context():
+        admin = User.query.filter_by(email="moderation-admin@example.com").first()
+        admin.role = "admin"
+        db.session.commit()
+
+    updated = client.patch(f"/api/admin/properties/{property_id}/moderation", headers={
+        "Authorization": f"Bearer {admin_token}",
+    }, json={"is_featured": True})
+    assert updated.status_code == 200
+    assert updated.get_json()["property"]["is_featured"] is True
+
+    history = client.get("/api/admin/audit-logs", headers={
+        "Authorization": f"Bearer {admin_token}",
+    })
+    assert history.status_code == 200
+    assert history.get_json()["total"] == 1
+    entry = history.get_json()["logs"][0]
+    assert entry["action"] == "property_moderated"
+    assert entry["before"] == {"is_featured": False}
+    assert entry["after"] == {"is_featured": True}
+
+
+
+def test_property_update_rejects_blank_required_fields(client):
+    token = _create_user(client, "blank-update@example.com")
+    property_id = _create_property(client, token).get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for field in ("title", "location", "city", "property_type"):
+        response = client.put(
+            f"/api/properties/update/{property_id}",
+            headers=headers,
+            json={field: "   "},
+        )
+        assert response.status_code == 400
+        assert field in response.get_json()["errors"]
+
+
+def test_property_numeric_fields_reject_fractional_boolean_and_infinite_values(client):
+    token = _create_user(client, "numeric-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "Numeric validation home",
+        "description": "A property used to validate numeric values.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+
+    for invalid_field, invalid_value in (
+        ("bedrooms", 1.5),
+        ("bathrooms", True),
+        ("floor", "2.7"),
+        ("area_sqft", float("inf")),
+        ("area_sqft", float("nan")),
+    ):
+        response = client.post(
+            "/api/properties/add",
+            headers=headers,
+            json={**base, invalid_field: invalid_value},
+        )
+        assert response.status_code == 400
+        assert invalid_field in response.get_json()["errors"]
+
+
+def test_property_rejects_boolean_price_and_area(client):
+    token = _create_user(client, "boolean-numeric@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "Boolean numeric home",
+        "description": "A property used to validate numeric booleans.",
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+    for field in ("price", "area_sqft"):
+        response = client.post(
+            "/api/properties/add",
+            headers=headers,
+            json={**base, "price": 3200000, field: True},
+        )
+        assert response.status_code == 400
+        assert field in response.get_json()["errors"]
+
+
+def test_property_update_normalizes_empty_optional_numeric_fields(client):
+    token = _create_user(client, "clear-numeric@example.com")
+    property_id = _create_property(client, token).get_json()["property"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    response = client.put(
+        f"/api/properties/update/{property_id}",
+        headers=headers,
+        json={"bedrooms": "", "area_sqft": ""},
+    )
+    assert response.status_code == 200
+    assert response.get_json()["property"]["bedrooms"] is None
+    assert response.get_json()["property"]["area_sqft"] is None
+
+
+
+def test_property_rera_number_must_be_bounded_text(client):
+    token = _create_user(client, "rera-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {
+        "title": "RERA validation home",
+        "description": "A property used to validate RERA metadata.",
+        "price": 3200000,
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+    }
+    for invalid_value in (12345, "R" * 51):
+        response = client.post(
+            "/api/properties/add",
+            headers=headers,
+            json={**base, "rera_number": invalid_value},
+        )
+        assert response.status_code == 400
+        assert "rera_number" in response.get_json()["errors"]
+
+
+def test_appointment_rejects_boolean_fractional_and_nonpositive_property_ids(client):
+    buyer_token = _create_user(client, "appointment-id-validation@example.com")
+    headers = {"Authorization": f"Bearer {buyer_token}"}
+    for invalid_id in (True, 1.5, 0, -1, "1.5"):
+        response = client.post("/api/appointments/", headers=headers, json={
+            "property_id": invalid_id,
+            "scheduled_at": "2027-01-01T10:00:00+05:30",
+        })
+        assert response.status_code == 400
+
+
+
+def test_property_numeric_values_are_normalized_before_persistence(client):
+    token = _create_user(client, "numeric-normalization@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/properties/add", headers=headers, json={
+        "title": "Numeric normalization home",
+        "description": "A property used to validate numeric normalization.",
+        "price": "3200000",
+        "location": "Aundh",
+        "city": "Pune",
+        "property_type": "apartment",
+        "bedrooms": "2.0",
+        "area_sqft": "850",
+    })
+    assert created.status_code == 201
+    prop = created.get_json()["property"]
+    assert prop["bedrooms"] == 2
+    assert prop["area_sqft"] == 850.0
+
+    property_id = prop["id"]
+    updated = client.put(
+        f"/api/properties/update/{property_id}",
+        headers=headers,
+        json={"bedrooms": "3.0", "area_sqft": "900"},
+    )
+    assert updated.status_code == 200
+    assert updated.get_json()["property"]["bedrooms"] == 3
+    assert updated.get_json()["property"]["area_sqft"] == 900.0

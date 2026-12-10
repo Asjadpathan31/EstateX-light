@@ -1,0 +1,76 @@
+import pytest
+
+from app import create_app
+
+
+REQUIRED_ENV_KEYS = (
+    "SECRET_KEY",
+    "JWT_SECRET_KEY",
+    "DATABASE_URL",
+    "FRONTEND_BASE_URL",
+    "FRONTEND_ORIGINS",
+    "MAIL_SERVER",
+    "MAIL_USERNAME",
+    "MAIL_PASSWORD",
+    "MAIL_DEFAULT_SENDER",
+)
+
+PRODUCTION_ENV = {
+    "SECRET_KEY": "production-secret-for-test",
+    "JWT_SECRET_KEY": "production-jwt-secret-for-test",
+    "DATABASE_URL": "postgresql://estatex:password@db.example.com/estatex",
+    "FRONTEND_BASE_URL": "https://estatex.example.com",
+    "FRONTEND_ORIGINS": "https://estatex.example.com",
+    "MAIL_SERVER": "smtp.example.com",
+    "MAIL_USERNAME": "estatex@example.com",
+    "MAIL_PASSWORD": "smtp-test-password",
+    "MAIL_DEFAULT_SENDER": "estatex@example.com",
+    "MAIL_USE_TLS": "true",
+}
+
+
+def _configure_production_env(monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    for key, value in PRODUCTION_ENV.items():
+        monkeypatch.setenv(key, value)
+
+
+@pytest.mark.parametrize("missing_key", REQUIRED_ENV_KEYS)
+def test_render_requires_every_production_environment_variable(monkeypatch, missing_key):
+    _configure_production_env(monkeypatch)
+    monkeypatch.delenv(missing_key)
+
+    with pytest.raises(RuntimeError, match=missing_key):
+        create_app()
+
+
+def test_render_rejects_sqlite_database(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("DATABASE_URL", "sqlite:////tmp/estatex.db")
+
+    with pytest.raises(RuntimeError, match="persistent PostgreSQL"):
+        create_app()
+
+
+def test_render_requires_https_frontend_url(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("FRONTEND_BASE_URL", "http://estatex.example.com")
+
+    with pytest.raises(RuntimeError, match="must use HTTPS"):
+        create_app()
+
+
+def test_render_requires_smtp_starttls(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("MAIL_USE_TLS", "false")
+
+    with pytest.raises(RuntimeError, match="STARTTLS"):
+        create_app()
+
+
+def test_render_rejects_http_frontend_origin(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("FRONTEND_ORIGINS", "http://estatex.example.com")
+
+    with pytest.raises(RuntimeError, match="FRONTEND_ORIGINS.*HTTPS"):
+        create_app()

@@ -1,0 +1,21 @@
+# Keep local tooling, caches, and repository metadata out of the Docker build context.
+.git
+.github
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.venv
+**/venv
+**/node_modules
+frontend/dist
+
+# Never send local secrets or development databases to the Docker daemon.
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+backend/instance

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, useInView } from 'framer-motion'
-import { Search, MapPin, ArrowRight, Shield, TrendingUp, Star, Award, ChevronDown } from 'lucide-react'
+import { Search, MapPin, ArrowRight, Heart, Building2, ListChecks, ChevronDown } from 'lucide-react'
 import API from '../api/api'
 import PropertyCard from '../components/PropertyCard'
 
@@ -18,12 +18,11 @@ function Count({ to, suffix = '' }) {
   return <span ref={ref}>{val.toLocaleString('en-IN')}{suffix}</span>
 }
 
-const STATS  = [{ v:300,s:'+',l:'Properties Listed' },{ v:8500,s:'+',l:'Happy Families' },{ v:50,s:'+',l:'Cities Covered' },{ v:2000,s:' Cr+',l:'Deals Closed (₹)' }]
 const FEATS  = [
-  { I:Shield,    t:'Verified Listings',d:'Every property manually verified by our expert team before listing.' },
-  { I:TrendingUp,t:'Price Analytics',  d:'Real-time price trends and neighbourhood insights at your fingertips.' },
-  { I:Star,      t:'Premium Support',  d:'Dedicated relationship managers available 7 days a week.' },
-  { I:Award,     t:'RERA Compliant',   d:'All projects verified for RERA compliance to protect your investment.' },
+  { I:Building2, t:'Property Listings', d:'Explore available properties for sale and rent with detailed listing information.' },
+  { I:Search,    t:'Property Search',   d:'Narrow your search by location, property type, budget, and other details.' },
+  { I:Heart,     t:'Saved Favourites',  d:'Save properties to your account and revisit your shortlist later.' },
+  { I:ListChecks,t:'Listing Management',d:'Create, update, and manage the property listings you publish.' },
 ]
 const CITIES = [
   { city:'Mumbai',    img:'https://images.unsplash.com/photo-1529253355930-ddbe423a2ac7?w=600&q=85' },
@@ -40,9 +39,11 @@ export default function Home() {
   const [tab, setTab]           = useState('sell')
   const [featured, setFeatured] = useState([])
   const [loadingF, setLoadingF] = useState(true)
+  const [stats, setStats] = useState({ total:0, for_sale:0, for_rent:0, cities:0 })
 
   useEffect(() => {
     API.get('/properties/featured').then(r=>setFeatured(r.data)).catch(()=>{}).finally(()=>setLoadingF(false))
+    API.get('/properties/stats').then(r=>setStats(r.data)).catch(()=>{})
   }, [])
 
   const handleSearch = e => { e.preventDefault(); navigate(`/properties?search=${encodeURIComponent(search)}&listing_type=${tab}`) }
@@ -70,7 +71,7 @@ export default function Home() {
             </motion.h1>
             <motion.p initial={{ opacity:0,y:18 }} animate={{ opacity:1,y:0 }} transition={{ delay:0.22 }}
               style={{ fontSize:'1.05rem',color:'#4a5568',maxWidth:480,lineHeight:1.75,marginBottom:38 }}>
-              300+ verified properties across 15 cities. From studios to sprawling villas — your perfect home is one search away.
+              Search available properties for sale and rent. Compare listing details and discover places that match your needs.
             </motion.p>
             <motion.div initial={{ opacity:0,y:26 }} animate={{ opacity:1,y:0 }} transition={{ delay:0.32 }}
               style={{ background:'#fff',borderRadius:20,padding:10,boxShadow:'0 8px 40px rgba(10,22,40,0.12)',border:'1px solid #e4e8f0',maxWidth:580 }}>
@@ -118,7 +119,7 @@ export default function Home() {
       <section style={{ background:'#0a1628',padding:'52px 24px' }}>
         <div style={{ maxWidth:1320,margin:'0 auto' }}>
           <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:28,textAlign:'center' }}>
-            {STATS.map((s,i) => (
+            {[{ v:stats.total,s:'',l:'Active Listings' },{ v:stats.for_sale,s:'',l:'For Sale' },{ v:stats.for_rent,s:'',l:'For Rent' },{ v:stats.cities,s:'',l:'Cities With Listings' }].map((s,i) => (
               <motion.div key={s.l} initial={{ opacity:0,y:16 }} whileInView={{ opacity:1,y:0 }} viewport={{ once:true }} transition={{ delay:i*0.1 }}>
                 <p className="font-display" style={{ fontSize:'2.6rem',fontWeight:900,color:'#d4a843',lineHeight:1 }}><Count to={s.v} suffix={s.s}/></p>
                 <p style={{ fontSize:'0.82rem',color:'rgba(255,255,255,0.5)',marginTop:6 }}>{s.l}</p>
@@ -169,7 +170,7 @@ export default function Home() {
         <div style={{ maxWidth:1320,margin:'0 auto' }}>
           <div style={{ textAlign:'center',marginBottom:48 }}>
             <span className="eyebrow" style={{ marginBottom:12,justifyContent:'center',display:'inline-flex' }}>Browse by Location</span>
-            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>Properties Across India</h2>
+            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>Search Properties by City</h2>
           </div>
           <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(185px,1fr))',gap:16 }}>
             {CITIES.map((c,i) => (
@@ -224,7 +225,7 @@ export default function Home() {
                 Ready to List<br/>Your Property?
               </h2>
               <p style={{ fontSize:'1rem',color:'rgba(255,255,255,0.6)',marginBottom:32,lineHeight:1.7,maxWidth:380 }}>
-                Join 12,000+ property owners. List in 5 minutes and reach thousands of verified buyers across India.
+                Create a listing, add your property details, and let interested buyers discover it on EstateX.
               </p>
               <div style={{ display:'flex',flexWrap:'wrap',gap:12 }}>
                 <Link to="/add-property" style={{ textDecoration:'none' }}>
