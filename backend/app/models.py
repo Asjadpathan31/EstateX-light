@@ -182,6 +182,7 @@ class Inquiry(db.Model):
 
 class RevokedToken(db.Model):
     __tablename__ = "revoked_tokens"
+    __table_args__ = (db.Index("ix_revoked_tokens_revoked_at", "revoked_at"),)
     id = db.Column(db.Integer, primary_key=True)
     jti = db.Column(db.String(36), nullable=False, unique=True, index=True)
     token_type = db.Column(db.String(10), nullable=False)
