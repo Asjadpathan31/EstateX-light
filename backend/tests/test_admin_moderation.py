@@ -212,6 +212,9 @@ def test_deleting_listing_archives_it_and_preserves_inquiry_and_report_history(c
     assert client.get(f"/api/reviews/{listing_id}").status_code == 404
 
     assert client.get(f"/api/properties/{listing_id}").status_code == 404
+    public_stats = client.get("/api/properties/stats").get_json()
+    assert public_stats["total"] == 0
+    assert public_stats["cities"] == 0
     assert client.get("/api/properties/my-listings", headers=owner_headers).get_json() == []
     assert client.get("/api/properties/saved", headers=buyer_headers).get_json() == []
 
