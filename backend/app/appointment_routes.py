@@ -155,6 +155,11 @@ def update_appointment(appointment_id):
         else:
             return jsonify({"message": "Action must be accept, reject, or propose_reschedule"}), 400
     elif user_id == appointment.buyer_id:
+        if (
+            not appointment.property_listing.is_available
+            and action == "accept_proposal"
+        ):
+            return jsonify({"message": "This listing is archived; proposed visit changes cannot be accepted"}), 409
         if action == "cancel" and appointment.status in ("requested", "accepted", "reschedule_proposed"):
             appointment.status = "cancelled"
             appointment.proposed_at = None
