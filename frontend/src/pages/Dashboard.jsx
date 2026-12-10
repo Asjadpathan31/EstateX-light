@@ -59,7 +59,7 @@ export default function Dashboard() {
   }, [tab])
 
   const doDelete = async id => {
-    try { await API.delete(`/properties/delete/${id}`); setListings(p=>p.filter(l=>l.id!==id)); toast.success('Deleted') }
+    try { await API.delete(`/properties/delete/${id}`); setListings(p=>p.filter(l=>l.id!==id)); toast.success('Listing archived') }
     catch { toast.error('Failed to delete') }
     setDelId(null)
   }
