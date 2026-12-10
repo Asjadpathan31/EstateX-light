@@ -242,9 +242,11 @@ def delete_property(id):
     prop = db.get_or_404(Property, id)
     if prop.user_id != user_id:
         return jsonify({"message": "Unauthorized"}), 403
-    db.session.delete(prop)
+    # Archive rather than physically deleting: inquiries, reports and appointment
+    # history reference this listing and must remain available for audit/support.
+    prop.is_available = False
     db.session.commit()
-    return jsonify({"message": "Property deleted"})
+    return jsonify({"message": "Property removed from public listings", "archived": True})
 
 
 @property_bp.route("/save/<int:id>", methods=["POST"])
@@ -271,11 +273,16 @@ def toggle_save(id):
 @jwt_required()
 def get_saved():
     saves = SavedProperty.query.filter_by(user_id=int(get_jwt_identity())).all()
-    return jsonify([s.property.to_dict(include_owner=True) for s in saves if s.property])
+    return jsonify([
+        s.property.to_dict(include_owner=True)
+        for s in saves if s.property and s.property.is_available
+    ])
 
 
 @property_bp.route("/my-listings", methods=["GET"])
 @jwt_required()
 def my_listings():
-    props = Property.query.filter_by(user_id=int(get_jwt_identity())).order_by(Property.created_at.desc()).all()
+    props = Property.query.filter_by(
+        user_id=int(get_jwt_identity()), is_available=True
+    ).order_by(Property.created_at.desc()).all()
     return jsonify([p.to_dict() for p in props])
