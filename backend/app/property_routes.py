@@ -148,7 +148,9 @@ def get_stats():
         "total": Property.query.filter_by(is_available=True).count(),
         "for_sale": Property.query.filter_by(listing_type="sell", is_available=True).count(),
         "for_rent": Property.query.filter_by(listing_type="rent", is_available=True).count(),
-        "cities": db.session.query(Property.city).distinct().count()
+        "cities": db.session.query(Property.city).filter(
+            Property.is_available.is_(True)
+        ).distinct().count()
     })
 
 
