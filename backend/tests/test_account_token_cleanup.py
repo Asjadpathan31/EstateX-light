@@ -2,7 +2,7 @@ import pytest
 from datetime import datetime, timedelta
 
 from app import create_app, db
-from app.models import AccountActionToken, User
+from app.models import AccountActionToken, User, RevokedToken
 
 
 @pytest.fixture()
@@ -53,23 +53,35 @@ def test_cleanup_command_removes_expired_and_old_used_tokens(cleanup_client):
                 user_id=user.id, token_hash="d" * 64, purpose="email_verification",
                 expires_at=now + timedelta(days=1),
             ),
+            RevokedToken(
+                jti="old-revoked-jwt", token_type="refresh", user_id=user.id,
+                revoked_at=now - timedelta(days=32),
+            ),
+            RevokedToken(
+                jti="recent-revoked-jwt", token_type="access", user_id=user.id,
+                revoked_at=now - timedelta(days=2),
+            ),
         ])
         db.session.commit()
 
     result = app.test_cli_runner().invoke(args=["cleanup-account-action-tokens"])
     assert result.exit_code == 0, result.output
-    assert "Deleted 2" in result.output
+    assert "Deleted 2 account-action token records and 1 revoked-token records." in result.output
 
     with app.app_context():
         remaining = {row.token_hash for row in AccountActionToken.query.all()}
         assert remaining == {"c" * 64, "d" * 64}
+        remaining_jtis = {row.jti for row in RevokedToken.query.all()}
+        assert remaining_jtis == {"recent-revoked-jwt"}
 
     # The maintenance command is safe to schedule repeatedly: a second run
     # should be a no-op and must leave still-valid tokens untouched.
     rerun = app.test_cli_runner().invoke(args=["cleanup-account-action-tokens"])
     assert rerun.exit_code == 0, rerun.output
-    assert "Deleted 0" in rerun.output
+    assert "Deleted 0 account-action token records and 0 revoked-token records." in rerun.output
 
     with app.app_context():
         remaining_after_rerun = {row.token_hash for row in AccountActionToken.query.all()}
         assert remaining_after_rerun == {"c" * 64, "d" * 64}
+        remaining_jtis_after_rerun = {row.jti for row in RevokedToken.query.all()}
+        assert remaining_jtis_after_rerun == {"recent-revoked-jwt"}
