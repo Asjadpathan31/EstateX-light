@@ -168,13 +168,13 @@ Expired email-verification and password-reset tokens can be removed with the Fla
 flask --app run:app cleanup-account-action-tokens
 ```
 
-The command deletes all expired action tokens and used tokens older than seven days. It does not expose a public HTTP endpoint. Schedule it once daily using the hosting platform's cron/job facility after deployment, and monitor the job's exit status. The command is safe to rerun; it reports how many rows it deleted.
+The command deletes all expired action tokens, used action tokens older than seven days, and JWT revocation records older than the configured refresh-token lifetime plus a one-day safety margin. This keeps the blocklist bounded without removing records while their tokens could still be valid. It does not expose a public HTTP endpoint. Schedule it once daily using the hosting platform's cron/job facility after deployment, and monitor the job's exit status. The command is safe to rerun; it reports the number of rows deleted from each table.
 
 ## Refresh-token security
 
 Refresh tokens are single-use: a successful refresh revokes the presented token and returns a replacement refresh token alongside the new access token. The logout endpoint accepts the refresh token and revokes it server-side. Revoked token identifiers are stored in the `revoked_tokens` table, created by migration `0004_revoked_tokens`. Migration `0009_auth_token_version` adds an account-wide token version to users; changing a password increments it, invalidating all previously issued access and refresh tokens across devices. Tokens issued before this migration are treated as version 0, so the first password change after upgrade also invalidates those sessions.
 
-Apply the migration with `flask --app run:app db upgrade` before deploying this code. Revocation records should be retained until their corresponding refresh tokens would naturally expire; schedule a reviewed cleanup job only after confirming the configured token lifetime.
+Apply the migration with `flask --app run:app db upgrade` before deploying this code. Revocation records must remain until their corresponding tokens would naturally expire. The daily `cleanup-account-action-tokens` command removes records only after the configured refresh-token lifetime plus a one-day safety margin; keep that configured lifetime aligned with the JWT issuer.
 
 
 ## Property reports and admin moderation
