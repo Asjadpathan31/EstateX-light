@@ -449,8 +449,8 @@ export default function Dashboard() {
               <div style={{ width:52, height:52, borderRadius:16, background:'rgba(244,63,94,0.12)', border:'1px solid rgba(244,63,94,0.25)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 18px' }}>
                 <AlertTriangle size={24} style={{ color:'#f43f5e' }} />
               </div>
-              <h3 className="font-display" style={{ fontSize:'1.3rem', fontWeight:700, color:'#0a1628', marginBottom:8 }}>Delete Property?</h3>
-              <p style={{ fontSize:'0.85rem', color:'#8694aa', marginBottom:24, lineHeight:1.6 }}>This action cannot be undone. The listing will be permanently removed.</p>
+              <h3 className="font-display" style={{ fontSize:'1.3rem', fontWeight:700, color:'#0a1628', marginBottom:8 }}>Remove Listing?</h3>
+              <p style={{ fontSize:'0.85rem', color:'#8694aa', marginBottom:24, lineHeight:1.6 }}>The listing will be hidden from public search and your active listings. Existing inquiries and moderation history will be preserved.</p>
               <div style={{ display:'flex', gap:10 }}>
                 <button onClick={()=>setDelId(null)} style={{ flex:1, padding:'12px', borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1e1e2c', cursor:'pointer', color:'#4a5568', fontSize:'0.875rem' }}>Cancel</button>
                 <button onClick={()=>doDelete(delId)} style={{ flex:1, padding:'12px', borderRadius:14, background:'rgba(244,63,94,0.14)', border:'1px solid rgba(244,63,94,0.3)', cursor:'pointer', color:'#f43f5e', fontSize:'0.875rem', fontWeight:600 }}>Delete</button>
