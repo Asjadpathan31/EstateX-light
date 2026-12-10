@@ -80,6 +80,8 @@ All inquiry routes require a valid access token:
 
 Public property payloads and inquiry records do not expose email addresses or phone numbers. The current inquiry workflow is an in-app lead/message record; email/push notifications and real-time chat are not implemented yet.
 
+Property deletion through `DELETE /api/properties/delete/<id>` archives the listing by setting `is_available=false`; it does not physically delete the row. Archived listings disappear from public search, detail pages, the owner's active listings, and saved-property results. Inquiry, appointment, report, and moderation history remains attached for support and audit purposes.
+
 ## Deployment order
 
 1. Provision persistent PostgreSQL and configure the database URL and application secrets.
