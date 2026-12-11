@@ -227,7 +227,7 @@ def test_upload_removes_cloudinary_image_when_asset_registration_fails(client, a
     response = client.post(
         "/api/uploads/image",
         headers={"Authorization": f"Bearer {token}"},
-        data={"image": (io.BytesIO(b"\\x89PNG\\r\\n\\x1a\\nimage-data"), "home.png", "image/png")},
+        data={"image": (io.BytesIO(bytes([137]) + b"PNG\r\n" + bytes([26]) + b"\nimage-data"), "home.png", "image/png")},
         content_type="multipart/form-data",
     )
 
