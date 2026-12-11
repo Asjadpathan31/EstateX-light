@@ -34,6 +34,8 @@ export default function Dashboard() {
   const [delId, setDelId]   = useState(null)
   const [pForm, setPForm]   = useState({ username:user?.username||'', phone:user?.phone||'', bio:user?.bio||'' })
   const [pLoad, setPLoad]   = useState(false)
+  const [avatarFile, setAvatarFile] = useState(null)
+  const [avatarPreview, setAvatarPreview] = useState(user?.avatar || "")
   const [pw, setPw]         = useState({ old_password:'', new_password:'', confirm:'' })
   const [pwLoad, setPwLoad] = useState(false)
 
@@ -110,8 +112,23 @@ export default function Dashboard() {
 
   const saveProfile = async () => {
     setPLoad(true)
-    try { const res = await API.put('/users/profile', pForm); updateUser(res.data.user); toast.success('Profile updated!') }
-    catch { toast.error('Failed') } finally { setPLoad(false) }
+    try {
+      const payload = { ...pForm }
+      if (avatarFile) {
+        const formData = new FormData()
+        formData.append('image', avatarFile)
+        formData.append('purpose', 'avatar')
+        const uploaded = await API.post('/uploads/image', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+        payload.avatar_asset_id = uploaded.data.image.asset_id
+      }
+      const res = await API.put('/users/profile', payload)
+      updateUser(res.data.user)
+      setAvatarFile(null)
+      setAvatarPreview(res.data.user.avatar || '')
+      toast.success('Profile updated!')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Profile update failed')
+    } finally { setPLoad(false) }
   }
 
   const updateInquiryStatus = async (id, status) => {
@@ -210,8 +227,8 @@ export default function Dashboard() {
             {/* Profile card */}
             <div className="card" style={{ borderRadius:20, padding:'20px 22px', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:16, marginBottom:20 }}>
               <div style={{ display:'flex', alignItems:'center', gap:14 }}>
-                <div style={{ width:54, height:54, borderRadius:14, background:'linear-gradient(135deg,#ffe566,#f5c842)', display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'Cormorant Garamond,serif', fontSize:'1.6rem', fontWeight:700, color:'#f7f8fc', flexShrink:0 }}>
-                  {user?.username?.[0]?.toUpperCase()}
+                <div style={{ width:54, height:54, borderRadius:14, overflow:'hidden', background:'linear-gradient(135deg,#ffe566,#f5c842)', display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'Cormorant Garamond,serif', fontSize:'1.6rem', fontWeight:700, color:'#f7f8fc', flexShrink:0 }}>
+                  {user?.avatar ? <img src={user.avatar} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : user?.username?.[0]?.toUpperCase()}
                 </div>
                 <div>
                   <p style={{ fontWeight:600, color:'#0a1628' }}>{user?.username}</p>
@@ -497,6 +514,22 @@ export default function Dashboard() {
                   <textarea placeholder="Tell something about yourself…" value={pForm.bio}
                     onChange={e => setPForm(p=>({...p,bio:e.target.value}))} rows={3}
                     className="inp" style={{ padding:'12px 14px', borderRadius:14, resize:'none' }} />
+                </div>
+                <div>
+                  <label className="lbl">Profile Photo</label>
+                  <div style={{ display:'flex', alignItems:'center', gap:14, marginBottom:10 }}>
+                    <div style={{ width:64, height:64, borderRadius:16, overflow:'hidden', background:'linear-gradient(135deg,#ffe566,#f5c842)', display:'flex', alignItems:'center', justifyContent:'center', color:'#fff', fontSize:'1.5rem', fontWeight:700 }}>
+                      {avatarPreview ? <img src={avatarPreview} alt="Profile preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : user?.username?.[0]?.toUpperCase()}
+                    </div>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      if (file.size > 5 * 1024 * 1024) { toast.error('Image must be 5 MB or smaller'); e.target.value = ''; return }
+                      setAvatarFile(file)
+                      setAvatarPreview(URL.createObjectURL(file))
+                    }} />
+                  </div>
+                  <p style={{ fontSize:'0.75rem', color:'#8694aa' }}>JPEG, PNG or WebP · Maximum 5 MB.</p>
                 </div>
                 <div style={{ display:'flex', alignItems:'center', gap:8, fontSize:'0.78rem', color:'#cdd3e0' }}>
                   <Mail size={12} /> {user?.email} (cannot be changed)

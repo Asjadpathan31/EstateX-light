@@ -1,7 +1,8 @@
 from flask import Blueprint, request, jsonify
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
-from .models import User, RevokedToken
+from .models import User, RevokedToken, UploadedImageAsset
 from .passwords import password_validation_error, verify_password_hash
 from . import db, bcrypt, limiter
 
@@ -16,34 +17,29 @@ def update_profile():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
-    for field in ("username", "phone", "bio", "avatar"):
-        if field in data and not isinstance(data[field], (str, type(None))):
-            return jsonify({"message": f"{field} must be text"}), 400
-    limits = {"username": 100, "phone": 20, "bio": 1000, "avatar": 255}
-    for field, limit in limits.items():
-        if field in data and data[field] is not None and len(data[field]) > limit:
-            return jsonify({"message": f"{field} exceeds {limit} characters"}), 400
-    if "avatar" in data and data["avatar"] is not None:
-        avatar = data["avatar"].strip()
-        if avatar:
-            try:
-                parsed_avatar = urlsplit(avatar)
-                valid_avatar = (
-                    parsed_avatar.scheme == "https"
-                    and bool(parsed_avatar.hostname)
-                    and parsed_avatar.username is None
-                    and parsed_avatar.password is None
-                )
-            except ValueError:
-                valid_avatar = False
-            if not valid_avatar:
-                return jsonify({"message": "Avatar must be a valid HTTPS URL without embedded credentials"}), 400
-    if "username" in data and not (data["username"] or "").strip():
-        return jsonify({"message": "Name cannot be empty"}), 400
-    for field in ("username", "phone", "bio", "avatar"):
+    for field in ("username", "phone", "bio"):
         if field in data:
             value = data[field]
             setattr(user, field, value.strip() if isinstance(value, str) else value)
+
+    previous_avatar = db.session.get(UploadedImageAsset, user.avatar_asset_id) if user.avatar_asset_id else None
+    if "avatar_asset_id" in data:
+        if previous_avatar and (avatar_asset is None or previous_avatar.id != avatar_asset.id):
+            previous_avatar.status = "pending"
+            previous_avatar.cleanup_after = datetime.utcnow() + timedelta(hours=24)
+        user.avatar_asset_id = avatar_asset.id if avatar_asset else None
+        user.avatar = avatar_asset.secure_url if avatar_asset else None
+        if avatar_asset:
+            avatar_asset.status = "attached"
+            avatar_asset.attached_at = datetime.utcnow()
+            avatar_asset.cleanup_after = None
+    elif "avatar" in data:
+        if previous_avatar:
+            previous_avatar.status = "pending"
+            previous_avatar.cleanup_after = datetime.utcnow() + timedelta(hours=24)
+        user.avatar_asset_id = None
+        value = data["avatar"]
+        user.avatar = value.strip() if isinstance(value, str) else value
     db.session.commit()
     return jsonify({"message": "Profile updated", "user": user.to_dict()})
 

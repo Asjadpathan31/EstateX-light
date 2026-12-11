@@ -40,6 +40,10 @@ def upload_image():
     if not data or len(data) > MAX_IMAGE_BYTES:
         return jsonify({"message": "Image must be between 1 byte and 5 MB"}), 400
 
+    purpose = request.form.get("purpose", "property")
+    if purpose not in ("property", "avatar"):
+        return jsonify({"message": "Image purpose must be property or avatar"}), 400
+
     detected_type = _image_type(data)
     if detected_type not in ALLOWED_IMAGE_TYPES or uploaded.mimetype not in ALLOWED_IMAGE_TYPES:
         return jsonify({"message": "Only JPEG, PNG, and WebP images are accepted"}), 400
@@ -60,7 +64,7 @@ def upload_image():
         result = cloudinary.uploader.upload(
             uploaded.stream,
             resource_type="image",
-            folder="estatex/property-images",
+            folder="estatex/profile-images" if purpose == "avatar" else "estatex/property-images",
             allowed_formats=["jpg", "jpeg", "png", "webp"],
             overwrite=False,
             unique_filename=True,
@@ -85,6 +89,7 @@ def upload_image():
         public_id=public_id,
         secure_url=secure_url,
         status="pending",
+        purpose=purpose,
     )
     db.session.add(asset)
     try:
