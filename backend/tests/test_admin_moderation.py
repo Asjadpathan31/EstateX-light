@@ -256,3 +256,65 @@ def test_only_listing_owner_can_archive_a_property(client):
     assert archived.status_code == 200
     assert archived.get_json()["archived"] is True
     assert client.get(f"/api/properties/{listing_id}").status_code == 404
+
+
+def test_owner_can_restore_self_archived_listing_but_not_admin_hidden_listing(client, app):
+    owner = _create_user(client, "restore-policy-owner@example.com")
+    admin = _create_user(client, "restore-policy-admin@example.com")
+    owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    admin_headers = {"Authorization": f"Bearer {admin['access_token']}"}
+
+    from app import db
+    from app.models import User
+    with app.app_context():
+        user = User.query.filter_by(email="restore-policy-admin@example.com").first()
+        user.role = "admin"
+        db.session.commit()
+
+    owner_archived_id = _create_listing(client, owner["access_token"])
+    admin_hidden_id = _create_listing(client, owner["access_token"])
+
+    # An owner-initiated archive remains reversible by that owner.
+    archived = client.delete(
+        f"/api/properties/delete/{owner_archived_id}", headers=owner_headers
+    )
+    assert archived.status_code == 200
+    archived_listings = client.get(
+        "/api/properties/my-listings/archived", headers=owner_headers
+    )
+    owner_entry = next(
+        item for item in archived_listings.get_json()
+        if item["id"] == owner_archived_id
+    )
+    assert owner_entry["can_restore"] is True
+
+    restored = client.post(
+        f"/api/properties/restore/{owner_archived_id}", headers=owner_headers
+    )
+    assert restored.status_code == 200
+    assert restored.get_json()["property"]["is_available"] is True
+
+    # An administrator's moderation decision cannot be overridden by the owner.
+    hidden = client.patch(
+        f"/api/admin/properties/{admin_hidden_id}/moderation",
+        headers=admin_headers,
+        json={"is_available": False},
+    )
+    assert hidden.status_code == 200
+
+    archived_listings = client.get(
+        "/api/properties/my-listings/archived", headers=owner_headers
+    )
+    admin_entry = next(
+        item for item in archived_listings.get_json()
+        if item["id"] == admin_hidden_id
+    )
+    assert admin_entry["can_restore"] is False
+
+    blocked = client.post(
+        f"/api/properties/restore/{admin_hidden_id}", headers=owner_headers
+    )
+    assert blocked.status_code == 409
+    assert client.get(
+        f"/api/properties/{admin_hidden_id}"
+    ).status_code == 404
