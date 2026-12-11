@@ -260,7 +260,7 @@ def test_property_images_require_valid_https_urls_and_limit_count(client):
         "property_type": "apartment",
     }
 
-    for invalid_url in (
+    for index, invalid_url in enumerate((
         "http://example.com/photo.jpg",
         "javascript:alert(1)",
         "https:///missing-host.jpg",
@@ -268,9 +268,16 @@ def test_property_images_require_valid_https_urls_and_limit_count(client):
         " https://example.com/photo.jpg",
         "https://example.com:invalid/photo.jpg",
         "https://exa mple.com/photo.jpg",
-    ):
-        response = client.post("/api/properties/add", headers=headers,
-                               json={**base, "images": [invalid_url]})
+    )):
+        # The create endpoint is limited to five requests per hour. Give each
+        # validation-only request its own test IP so this test exercises URL
+        # validation rather than the rate limiter.
+        response = client.post(
+            "/api/properties/add",
+            headers=headers,
+            environ_base={"REMOTE_ADDR": f"192.0.2.{20 + index}"},
+            json={**base, "images": [invalid_url]},
+        )
         assert response.status_code == 400
         assert "images" in response.get_json()["errors"]
 
