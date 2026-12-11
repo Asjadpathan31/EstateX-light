@@ -12,7 +12,7 @@ class User(db.Model):
     email = db.Column(db.String(120), nullable=False)
     password = db.Column(db.String(255), nullable=False)
     avatar = db.Column(db.String(255), nullable=True)
-    avatar_asset_id = db.Column(db.Integer, db.ForeignKey("uploaded_image_assets.id", ondelete="SET NULL"), nullable=True, unique=True)
+    avatar_asset_id = db.Column(db.Integer, db.ForeignKey("uploaded_image_assets.id", ondelete="SET NULL", name="fk_users_avatar_asset_id_uploaded_image_assets", use_alter=True), nullable=True, unique=True)
     phone = db.Column(db.String(20), nullable=True)
     bio = db.Column(db.Text, nullable=True)
     role = db.Column(db.String(20), default="user")
