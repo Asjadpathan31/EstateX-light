@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
