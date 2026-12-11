@@ -699,3 +699,44 @@ def test_property_numeric_values_are_normalized_before_persistence(client):
     assert updated.status_code == 200
     assert updated.get_json()["property"]["bedrooms"] == 3
     assert updated.get_json()["property"]["area_sqft"] == 900.0
+
+
+
+def test_owner_can_view_and_restore_only_their_archived_listing(client, app):
+    from app import db
+    from app.models import ModerationAuditLog
+
+    owner_token = _create_user(client, "restore-owner@example.com")
+    other_token = _create_user(client, "restore-other@example.com")
+    listing_id = _create_property(client, owner_token).get_json()["property"]["id"]
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    other_headers = {"Authorization": f"Bearer {other_token}"}
+
+    archived = client.delete(f"/api/properties/delete/{listing_id}", headers=owner_headers)
+    assert archived.status_code == 200
+    assert client.get("/api/properties/my-listings", headers=owner_headers).get_json() == []
+
+    owner_archived = client.get("/api/properties/my-listings/archived", headers=owner_headers)
+    assert owner_archived.status_code == 200
+    assert [item["id"] for item in owner_archived.get_json()] == [listing_id]
+    assert client.get("/api/properties/my-listings/archived", headers=other_headers).get_json() == []
+
+    forbidden = client.post(f"/api/properties/restore/{listing_id}", headers=other_headers)
+    assert forbidden.status_code == 403
+    assert client.get(f"/api/properties/{listing_id}").status_code == 404
+
+    restored = client.post(f"/api/properties/restore/{listing_id}", headers=owner_headers)
+    assert restored.status_code == 200
+    assert restored.get_json()["property"]["is_available"] is True
+    assert client.get(f"/api/properties/{listing_id}").status_code == 200
+    assert [item["id"] for item in client.get(
+        "/api/properties/my-listings", headers=owner_headers
+    ).get_json()] == [listing_id]
+    assert client.get("/api/properties/my-listings/archived", headers=owner_headers).get_json() == []
+
+    with app.app_context():
+        log = ModerationAuditLog.query.filter_by(
+            action="owner_listing_restored", entity_id=listing_id
+        ).one()
+        assert log.before_data == '{"is_available": false}'
+        assert log.after_data == '{"is_available": true}'
