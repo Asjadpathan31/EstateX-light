@@ -867,3 +867,95 @@ def test_property_update_detaches_removed_uploaded_assets_for_delayed_cleanup(cl
         assert detached.status == "pending"
         assert detached.cleanup_after is not None
         assert detached.cleanup_after >= datetime.utcnow() + timedelta(hours=23, minutes=59)
+
+def test_legacy_property_image_update_detaches_removed_asset_without_asset_ids(client, app):
+    from datetime import datetime, timedelta
+    from app import db
+    from app.models import UploadedImageAsset, User
+
+    token = _create_user(client, "legacy-image-detach@example.com")
+    with app.app_context():
+        owner_id = User.query.filter_by(email="legacy-image-detach@example.com").one().id
+        asset = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/property-images/legacy-detach",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/legacy-detach.png",
+            status="pending",
+        )
+        db.session.add(asset)
+        db.session.commit()
+        asset_id = asset.id
+        image_url = asset.secure_url
+
+    created = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Legacy image lifecycle property",
+        "description": "Created with the current asset-aware API",
+        "price": 2500000,
+        "location": "Kothrud",
+        "city": "Pune",
+        "property_type": "apartment",
+        "images": [image_url],
+        "image_asset_ids": [asset_id],
+    })
+    assert created.status_code == 201
+    property_id = created.get_json()["property"]["id"]
+
+    updated = client.put(
+        f"/api/properties/update/{property_id}",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"images": []},
+    )
+    assert updated.status_code == 200
+    with app.app_context():
+        detached = db.session.get(UploadedImageAsset, asset_id)
+        assert detached.property_id is None
+        assert detached.status == "pending"
+        assert detached.cleanup_after >= datetime.utcnow() + timedelta(hours=23, minutes=59)
+
+
+def test_legacy_property_image_update_preserves_asset_url_without_asset_ids(client, app):
+    from app import db
+    from app.models import UploadedImageAsset, User
+
+    token = _create_user(client, "legacy-image-retain@example.com")
+    with app.app_context():
+        owner_id = User.query.filter_by(email="legacy-image-retain@example.com").one().id
+        asset = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/property-images/legacy-retain",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/legacy-retain.png",
+            status="pending",
+        )
+        db.session.add(asset)
+        db.session.commit()
+        asset_id = asset.id
+        image_url = asset.secure_url
+
+    created = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Legacy image retention property",
+        "description": "Created with the current asset-aware API",
+        "price": 2500000,
+        "location": "Kothrud",
+        "city": "Pune",
+        "property_type": "apartment",
+        "images": [image_url],
+        "image_asset_ids": [asset_id],
+    })
+    assert created.status_code == 201
+    property_id = created.get_json()["property"]["id"]
+
+    updated = client.put(
+        f"/api/properties/update/{property_id}",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"images": [image_url]},
+    )
+    assert updated.status_code == 200
+    with app.app_context():
+        retained = db.session.get(UploadedImageAsset, asset_id)
+        assert retained.property_id == property_id
+        assert retained.status == "attached"
+        assert retained.cleanup_after is None

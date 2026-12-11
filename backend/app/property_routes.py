@@ -123,6 +123,17 @@ def _validate_property(data, partial=False):
 def _attach_uploaded_assets(data, user_id, prop):
     """Attach only pending assets owned by this user; detach removed assets for delayed cleanup."""
     if "image_asset_ids" not in data:
+        # Older API clients may update the legacy images array without sending
+        # asset IDs. Keep associations for retained URLs and detach removed uploads.
+        if "images" in data:
+            retained_urls = set(data.get("images") or [])
+            for old_asset in UploadedImageAsset.query.filter_by(
+                property_id=prop.id, status="attached"
+            ).all():
+                if old_asset.secure_url not in retained_urls:
+                    old_asset.property_id = None
+                    old_asset.status = "pending"
+                    old_asset.cleanup_after = datetime.utcnow() + timedelta(hours=24)
         return None
     asset_ids = data["image_asset_ids"]
     if (not isinstance(asset_ids, list) or len(asset_ids) > 10
