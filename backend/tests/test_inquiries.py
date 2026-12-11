@@ -84,6 +84,12 @@ def test_inquiry_status_is_seller_only_and_rejects_invalid_values(client):
     assert updated.status_code == 200
     assert updated.get_json()["inquiry"]["status"] == "contacted"
 
+    closed = client.patch(f"/api/inquiries/{inquiry_id}/status", headers={
+        "Authorization": f"Bearer {seller}",
+    }, json={"status": "closed"})
+    assert closed.status_code == 200
+    assert closed.get_json()["inquiry"]["status"] == "closed"
+
 
 def test_inquiry_rejects_self_contact_and_malformed_payloads(client):
     seller = _register(client, "inquiry-self-seller@example.com")
