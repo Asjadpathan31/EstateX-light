@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Heart, Eye, Plus, Trash2, LogOut, LayoutDashboard, ChevronRight, AlertTriangle, Check, User, Phone, Mail, Lock, MessageSquare, Calendar } from 'lucide-react'
+import { Building2, Heart, Eye, Plus, Trash2, Pencil, LogOut, LayoutDashboard, ChevronRight, AlertTriangle, Check, User, Phone, Mail, Lock, MessageSquare, Calendar } from 'lucide-react'
 import API from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { fmtPrice, fmtDate } from '../utils/format'
@@ -254,6 +254,11 @@ export default function Dashboard() {
                       <Link to={`/properties/${l.id}`}>
                         <motion.button whileTap={{ scale:0.9 }} style={{ width:34, height:34, borderRadius:10, background:'rgba(255,255,255,0.04)', border:'1px solid #1e1e2c', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:'#8694aa' }}>
                           <Eye size={14} />
+                        </motion.button>
+                      </Link>
+                      <Link to={`/edit-property/${l.id}`} aria-label={`Edit ${l.title}`}>
+                        <motion.button whileTap={{ scale:0.9 }} style={{ width:34, height:34, borderRadius:10, background:'rgba(245,200,66,0.08)', border:'1px solid rgba(245,200,66,0.2)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:'#d4a843' }}>
+                          <Pencil size={14} />
                         </motion.button>
                       </Link>
                       <motion.button whileTap={{ scale:0.9 }} onClick={() => setDelId(l.id)}
