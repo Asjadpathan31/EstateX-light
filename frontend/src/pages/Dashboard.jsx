@@ -368,7 +368,7 @@ export default function Dashboard() {
                         <button onClick={() => proposeNewVisitTime(item.id)} className="btn btn-outline-amber">Suggest another time</button>
                       </>}
                       {appointmentMode==='sent' && item.status==='reschedule_proposed' && <button onClick={() => updateAppointment(item.id,'accept_proposal')} className="btn btn-primary">Accept new time</button>}
-                      {['requested','accepted','reschedule_proposed'].includes(item.status) && <button onClick={() => updateAppointment(item.id,'cancel')} className="btn btn-outline-amber">Cancel visit</button>}
+                      {appointmentMode==='sent' && ['requested','accepted','reschedule_proposed'].includes(item.status) && <button onClick={() => updateAppointment(item.id,'cancel')} className="btn btn-outline-amber">Cancel visit</button>}
                     </div>
                   </div>
                 ))}
