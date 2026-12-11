@@ -225,7 +225,7 @@ export default function PropertyDetail() {
               <div style={{ display:'flex', gap:8, marginBottom:20, overflowX:'auto', paddingBottom:4 }}>
                 {imgs.map((src, i) => (
                   <div key={i} onClick={() => setImgIdx(i)} style={{ width:72, height:52, borderRadius:10, overflow:'hidden', flexShrink:0, cursor:'pointer', border: i===imgIdx ? '2px solid #d4a843' : '2px solid transparent', transition:'border 0.25s', opacity: i===imgIdx ? 1 : 0.55 }}>
-                    <img src={src} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} onError={e => e.target.src=TYPE_IMAGES.default} />
+                    <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" style={{ width:'100%', height:'100%', objectFit:'cover' }} onError={e => e.target.src=TYPE_IMAGES.default} />
                   </div>
                 ))}
               </div>
