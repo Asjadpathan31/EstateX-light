@@ -276,7 +276,7 @@ class PropertyAppointment(db.Model):
             "updated_at": self.updated_at.isoformat() + "Z",
             "buyer": {"id": self.buyer.id, "username": self.buyer.username},
             "seller": {"id": self.seller.id, "username": self.seller.username},
-            "property": {"id": self.property_listing.id, "title": self.property_listing.title, "city": self.property_listing.city},
+            "property": {"id": self.property_listing.id, "title": self.property_listing.title, "city": self.property_listing.city, "is_available": self.property_listing.is_available},
         }
 
 
