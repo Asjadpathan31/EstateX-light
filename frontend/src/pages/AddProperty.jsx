@@ -95,7 +95,7 @@ export default function AddProperty() {
         toast.success('Property listed! 🎉')
       }
       navigate('/dashboard')
-    } catch (ex) { toast.error(ex.response?.data?.error || 'Failed to list') }
+    } catch (ex) { toast.error(ex.response?.data?.message || ex.response?.data?.error || (isEditing ? 'Failed to update property' : 'Failed to list property')) }
     finally { setLoading(false) }
   }
 
