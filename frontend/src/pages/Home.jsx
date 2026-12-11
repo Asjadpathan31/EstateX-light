@@ -53,7 +53,7 @@ export default function Home() {
       {/* HERO */}
       <section style={{ position:'relative',minHeight:'100vh',display:'flex',alignItems:'center',overflow:'hidden',background:'#fff' }}>
         <div style={{ position:'absolute',top:0,right:0,bottom:0,width:'50%',overflow:'hidden' }} className="hero-img-panel">
-          <motion.img initial={{ scale:1.1 }} animate={{ scale:1 }} transition={{ duration:1.5,ease:[0.22,1,0.36,1] }}
+          <motion.img initial={{ scale:1.1 }} animate={{ scale:1 }} transition={{ duration:1.5,ease:[0.22,1,0.36,1] }} referrerPolicy="no-referrer" fetchPriority="high"
             src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1200&q=90" alt="hero"
             style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }}/>
           <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,rgba(255,255,255,0.95) 0%,rgba(255,255,255,0.15) 40%,transparent 65%)' }}/>
@@ -176,7 +176,7 @@ export default function Home() {
             {CITIES.map((c,i) => (
               <motion.div key={c.city} initial={{ opacity:0,scale:0.96 }} whileInView={{ opacity:1,scale:1 }} viewport={{ once:true }} transition={{ delay:i*0.07 }} whileHover={{ y:-5 }}>
                 <Link to={`/properties?city=${c.city}`} style={{ textDecoration:'none',display:'block',borderRadius:18,overflow:'hidden',position:'relative',height:168,cursor:'pointer',boxShadow:'0 4px 16px rgba(10,22,40,0.1)' }}>
-                  <img src={c.img} alt={c.city} style={{ width:'100%',height:'100%',objectFit:'cover',transition:'transform 0.5s',display:'block' }}
+                  <img src={c.img} alt={c.city} referrerPolicy="no-referrer" loading="lazy" decoding="async" style={{ width:'100%',height:'100%',objectFit:'cover',transition:'transform 0.5s',display:'block' }}
                     onMouseEnter={e=>e.target.style.transform='scale(1.07)'}
                     onMouseLeave={e=>e.target.style.transform='scale(1)'}/>
                   <div style={{ position:'absolute',inset:0,background:'linear-gradient(to top,rgba(10,22,40,0.8) 0%,rgba(10,22,40,0.1) 65%)' }}/>
@@ -243,7 +243,7 @@ export default function Home() {
               </div>
             </div>
             <div style={{ flex:'1 1 300px',minHeight:320,position:'relative' }}>
-              <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&q=90" alt="cta"
+              <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&q=90" alt="cta" referrerPolicy="no-referrer" loading="lazy" decoding="async"
                 style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }}/>
               <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,rgba(10,22,40,0.45) 0%,transparent 50%)' }}/>
             </div>
