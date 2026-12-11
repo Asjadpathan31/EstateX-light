@@ -250,7 +250,7 @@ export default function AddProperty() {
                     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(80px,1fr))', gap:8, marginTop:10 }}>
                       {f.images.map((url,i) => (
                         <div key={i} style={{ position:'relative', height:64, borderRadius:10, overflow:'hidden' }}>
-                          <img src={url} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} onError={e=>e.target.src='https://placehold.co/80x64/131318/555?text=img'} />
+                          <img src={url} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" style={{ width:'100%', height:'100%', objectFit:'cover' }} onError={e=>e.target.src='https://placehold.co/80x64/131318/555?text=img'} />
                           <button onClick={() => rmImg(i)} style={{ position:'absolute', top:3, right:3, width:18, height:18, borderRadius:'50%', background:'rgba(244,63,94,0.85)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:'#fff' }}>
                             <X size={10} />
                           </button>
