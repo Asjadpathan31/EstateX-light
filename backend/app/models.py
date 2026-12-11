@@ -306,10 +306,11 @@ class AccountActionToken(db.Model):
 class UploadedImageAsset(db.Model):
     """Tracks Cloudinary uploads and prevents cross-account asset attachment."""
     __tablename__ = "uploaded_image_assets"
+    __table_args__ = (UniqueConstraint("public_id", name="uq_uploaded_image_assets_public_id"),)
     id = db.Column(db.Integer, primary_key=True)
     owner_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="SET NULL"), nullable=True, index=True)
-    public_id = db.Column(db.String(255), nullable=False, unique=True)
+    public_id = db.Column(db.String(255), nullable=False)
     secure_url = db.Column(db.String(2048), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="pending", index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

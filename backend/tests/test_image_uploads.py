@@ -181,7 +181,7 @@ def test_upload_persists_owner_bound_asset_and_returns_asset_id(client, app, mon
     response = client.post(
         "/api/uploads/image",
         headers={"Authorization": f"Bearer {token}"},
-        data={"image": (io.BytesIO(b"\\x89PNG\\r\\n\\x1a\\nimage-data"), "home.png", "image/png")},
+        data={"image": (io.BytesIO(bytes([137]) + b"PNG\r\n" + bytes([26]) + b"\nimage-data"), "home.png", "image/png")},
         content_type="multipart/form-data",
     )
     assert response.status_code == 201
