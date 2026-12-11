@@ -192,3 +192,44 @@ def test_upload_persists_owner_bound_asset_and_returns_asset_id(client, app, mon
         assert asset.owner_id == int(signup.get_json()["user"]["id"])
         assert asset.property_id is None
         assert asset.status == "pending"
+
+def test_upload_removes_cloudinary_image_when_asset_registration_fails(client, app, monkeypatch):
+    import cloudinary.uploader
+
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload Rollback Tester",
+        "email": "upload-rollback@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    public_id = "estatex/property-images/rollback"
+    destroyed = []
+
+    monkeypatch.setattr(cloudinary.uploader, "upload", lambda stream, **kwargs: {
+        "secure_url": "https://res.cloudinary.com/test-cloud/image/upload/rollback.png",
+        "public_id": public_id,
+        "width": 100,
+        "height": 100,
+        "format": "png",
+        "bytes": 100,
+    })
+    monkeypatch.setattr(
+        cloudinary.uploader,
+        "destroy",
+        lambda value, **kwargs: destroyed.append((value, kwargs)) or {"result": "ok"},
+    )
+
+    def fail_commit():
+        raise RuntimeError("simulated database failure")
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(b"\\x89PNG\\r\\n\\x1a\\nimage-data"), "home.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 500
+    assert destroyed == [(public_id, {"resource_type": "image"})]
