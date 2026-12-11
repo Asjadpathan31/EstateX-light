@@ -21,6 +21,21 @@ def _json_object():
     return data if isinstance(data, dict) else None
 
 
+def _owner_can_restore(prop):
+    logs = ModerationAuditLog.query.filter_by(
+        entity_type="property", entity_id=prop.id
+    ).filter(
+        ModerationAuditLog.action.in_([
+            "owner_listing_archived", "owner_listing_restored", "property_moderated"
+        ])
+    ).order_by(ModerationAuditLog.created_at.desc(), ModerationAuditLog.id.desc()).all()
+    for log in logs:
+        after = json.loads(log.after_data or "{}")
+        if "is_available" in after:
+            return log.action == "owner_listing_archived" and after["is_available"] is False
+    return True
+
+
 def _numeric_or_none(data, field):
     value = data.get(field)
     if value in (None, ""):
@@ -244,9 +259,19 @@ def delete_property(id):
     prop = db.get_or_404(Property, id)
     if prop.user_id != user_id:
         return jsonify({"message": "Unauthorized"}), 403
+    if not prop.is_available:
+        return jsonify({"message": "This listing is already archived"}), 409
     # Archive rather than physically deleting: inquiries, reports and appointment
     # history reference this listing and must remain available for audit/support.
     prop.is_available = False
+    db.session.add(ModerationAuditLog(
+        actor_id=user_id,
+        action="owner_listing_archived",
+        entity_type="property",
+        entity_id=prop.id,
+        before_data=json.dumps({"is_available": True}),
+        after_data=json.dumps({"is_available": False}),
+    ))
     db.session.commit()
     return jsonify({"message": "Property removed from public listings", "archived": True})
 
@@ -297,7 +322,10 @@ def my_archived_listings():
     props = Property.query.filter_by(
         user_id=int(get_jwt_identity()), is_available=False
     ).order_by(Property.updated_at.desc(), Property.created_at.desc()).all()
-    return jsonify([p.to_dict() for p in props])
+    return jsonify([
+        {**prop.to_dict(), "can_restore": _owner_can_restore(prop)}
+        for prop in props
+    ])
 
 
 @property_bp.route("/restore/<int:id>", methods=["POST"])
@@ -310,6 +338,10 @@ def restore_property(id):
         return jsonify({"message": "Unauthorized"}), 403
     if prop.is_available:
         return jsonify({"message": "This listing is already active"}), 409
+    if not _owner_can_restore(prop):
+        return jsonify({
+            "message": "This listing was archived by an administrator. Contact support if you believe this is a mistake."
+        }), 409
 
     before = {"is_available": False}
     prop.is_available = True
