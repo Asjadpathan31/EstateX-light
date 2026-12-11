@@ -40,7 +40,7 @@ Before accepting real users or data, configure all production environment variab
 - `DATABASE_URL`: managed persistent PostgreSQL; never use SQLite for production.
 - `FRONTEND_BASE_URL`: the final HTTPS URL served by the unified service.
 - `MAIL_SERVER`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`: working SMTP credentials and sender.
-- `MAIL_USE_TLS=true`: SMTP STARTTLS.
+- `MAIL_USE_TLS=true`: SMTP STARTTLS.\n- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: Cloudinary server-side credentials for direct image uploads. Keep the API secret private; the frontend never receives it.
 - `FRONTEND_ORIGINS`: exact allowed browser origins. For same-origin deployment, keep the deployed app origin; add other origins only when intentionally supporting them.
 - `RATELIMIT_STORAGE_URI`: configure shared Redis-compatible storage before running multiple app instances. The default in-memory limiter is per-process and is not sufficient for coordinated multi-instance limits.
 
@@ -64,7 +64,7 @@ A successful build or CI run does not by itself mean the service is production-r
 - Configure and test SMTP delivery for email verification and password recovery.
 - Configure shared Redis rate-limit storage if deploying multiple instances.
 - Schedule and monitor account-action-token cleanup.
-- Implement managed image/object storage, upload validation, and malware scanning before accepting direct user uploads. Current property images are HTTPS URL metadata, not uploaded or scanned files; profile avatars are URL metadata too.
+- Configure all three Cloudinary credentials and test authenticated property-image uploads in the deployed environment. The API accepts JPEG, PNG, and WebP up to 5 MB, verifies file signatures, and stores optimized images in the `estatex/property-images` folder. Existing URL metadata remains supported. Add malware/content moderation scanning and an orphaned-asset cleanup policy before broad public uploads.
 - Run browser-level end-to-end checks against the deployed environment, including signup/verification, login/refresh/logout, password recovery, listings, inquiries, appointments, and authorization boundaries.
 - Verify health checks, logs, backups, restore procedures, and rollback before inviting real users.
 
