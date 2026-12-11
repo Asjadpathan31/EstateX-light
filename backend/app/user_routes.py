@@ -24,6 +24,18 @@ def update_profile():
 
     previous_avatar = db.session.get(UploadedImageAsset, user.avatar_asset_id) if user.avatar_asset_id else None
     if "avatar_asset_id" in data:
+        raw_asset_id = data["avatar_asset_id"]
+        if raw_asset_id is None:
+            avatar_asset = None
+        elif isinstance(raw_asset_id, int) and not isinstance(raw_asset_id, bool) and raw_asset_id > 0:
+            avatar_asset = db.session.get(UploadedImageAsset, raw_asset_id)
+            if (avatar_asset is None or avatar_asset.owner_id != user.id
+                    or avatar_asset.purpose != "avatar"
+                    or avatar_asset.status not in {"pending", "attached"}):
+                return jsonify({"message": "Avatar image is invalid or unavailable"}), 400
+        else:
+            return jsonify({"message": "avatar_asset_id must be a positive integer or null"}), 400
+
         if previous_avatar and (avatar_asset is None or previous_avatar.id != avatar_asset.id):
             previous_avatar.status = "pending"
             previous_avatar.cleanup_after = datetime.utcnow() + timedelta(hours=24)
@@ -34,12 +46,20 @@ def update_profile():
             avatar_asset.attached_at = datetime.utcnow()
             avatar_asset.cleanup_after = None
     elif "avatar" in data:
+        value = data["avatar"]
+        if value is not None:
+            if not isinstance(value, str):
+                return jsonify({"message": "Avatar must be a secure HTTPS URL or null"}), 400
+            parsed = urlsplit(value.strip())
+            if (parsed.scheme != "https" or not parsed.hostname
+                    or parsed.username is not None or parsed.password is not None):
+                return jsonify({"message": "Avatar must be a secure HTTPS URL"}), 400
+            value = value.strip()
         if previous_avatar:
             previous_avatar.status = "pending"
             previous_avatar.cleanup_after = datetime.utcnow() + timedelta(hours=24)
         user.avatar_asset_id = None
-        value = data["avatar"]
-        user.avatar = value.strip() if isinstance(value, str) else value
+        user.avatar = value
     db.session.commit()
     return jsonify({"message": "Profile updated", "user": user.to_dict()})
 
