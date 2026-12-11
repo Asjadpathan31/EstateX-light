@@ -269,6 +269,9 @@ def test_appointment_rejects_malformed_payload_and_invalid_property_ids(client):
         })
         assert response.status_code == 400
 
+    # This test is about payload validation, not the 5/minute endpoint limit.
+    # Use a fresh test IP so the earlier malformed requests cannot mask the valid case.
+    client.environ_base["REMOTE_ADDR"] = "10.254.0.1"
     valid = client.post("/api/appointments/", headers=headers, json={
         "property_id": property_id,
         "scheduled_at": _future_time(),
