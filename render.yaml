@@ -28,6 +28,12 @@ services:
       # Optional managed Redis URL for shared rate-limit counters in multi-instance deployments.
       - key: RATELIMIT_STORAGE_URI
         sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
       - key: MAIL_PORT
         value: "587"
       - key: MAIL_USE_TLS

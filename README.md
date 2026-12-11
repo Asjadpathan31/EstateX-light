@@ -64,7 +64,8 @@ A successful build or CI run does not by itself mean the service is production-r
 - Configure and test SMTP delivery for email verification and password recovery.
 - Configure shared Redis rate-limit storage if deploying multiple instances.
 - Schedule and monitor account-action-token cleanup.
-- Configure all three Cloudinary credentials and test authenticated property-image uploads in the deployed environment. The API accepts JPEG, PNG, and WebP up to 5 MB, verifies file signatures, and stores optimized images in the `estatex/property-images` folder. Existing URL metadata remains supported. Add malware/content moderation scanning and an orphaned-asset cleanup policy before broad public uploads.
+- Schedule `flask --app run:app cleanup-uploaded-images` at least daily after Cloudinary credentials are configured. The command processes up to 100 expired pending assets per run; monitor its output and retry schedule. Use a hosting cron service or external scheduler and account for any plan charges.
+- Configure all three Cloudinary credentials and test authenticated property-image uploads in the deployed environment. The Render Blueprint exposes the three credentials as unsynced secrets; enter them in the service dashboard. The API accepts JPEG, PNG, and WebP up to 5 MB, verifies file signatures, and stores optimized images in the `estatex/property-images` folder. Existing URL metadata remains supported. Uploaded assets are owner-bound in the database; schedule the cleanup command daily to remove abandoned or detached images after the 24-hour grace period. Add malware/content moderation scanning before broad public uploads.
 - Run browser-level end-to-end checks against the deployed environment, including signup/verification, login/refresh/logout, password recovery, listings, inquiries, appointments, and authorization boundaries.
 - Verify health checks, logs, backups, restore procedures, and rollback before inviting real users.
 
