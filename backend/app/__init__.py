@@ -132,7 +132,8 @@ def create_app(test_config=None):
     from .routes import main
 
     app.register_blueprint(main)
-    app.register_blueprint(auth, url_prefix="/api/auth")\n    app.register_blueprint(upload_bp, url_prefix="/api/uploads")
+    app.register_blueprint(auth, url_prefix="/api/auth")
+    app.register_blueprint(upload_bp, url_prefix="/api/uploads")
     app.register_blueprint(property_bp, url_prefix="/api/properties")
     app.register_blueprint(user_bp, url_prefix="/api/users")
     app.register_blueprint(review_bp, url_prefix="/api/reviews")
