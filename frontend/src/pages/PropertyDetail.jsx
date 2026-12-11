@@ -47,6 +47,20 @@ export default function PropertyDetail() {
       .finally(() => setLoading(false))
   }, [id, navigate])
 
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      setSaved(false)
+      return () => { active = false }
+    }
+    API.get('/properties/saved')
+      .then(res => {
+        if (active) setSaved(res.data.some(item => String(item.id) === String(id)))
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [id, user?.id])
+
   const handleSave = async () => {
     if (!user) { toast.error('Login to save properties'); return }
     try {
