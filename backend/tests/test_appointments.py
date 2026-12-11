@@ -321,6 +321,7 @@ def test_archived_listing_cannot_accept_or_reschedule_pending_visits(client):
     })
     assert inbox.status_code == 200
     assert inbox.get_json()[0]["status"] == "requested"
+    assert inbox.get_json()[0]["property"]["is_available"] is False
 
 
 def test_buyer_cannot_accept_reschedule_proposal_after_listing_archive(client):
