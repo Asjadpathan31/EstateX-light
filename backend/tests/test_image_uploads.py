@@ -12,7 +12,16 @@ def _cloudinary_config(app):
 
 
 def test_image_upload_is_disabled_without_cloudinary_credentials(client):
-    response = client.post("/api/uploads/image")
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload Tester",
+        "email": "upload-disabled@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert response.status_code == 503
     assert response.get_json()["message"] == "Image uploads are not configured yet"
 
