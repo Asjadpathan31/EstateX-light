@@ -95,8 +95,15 @@ def _validate_property(data, partial=False):
                     errors["images"] = "Each image must be a valid HTTPS URL up to 2,048 characters"
                     break
                 try:
-                    parsed = urlsplit(value.strip())
-                    if (parsed.scheme != "https" or not parsed.hostname
+                    # Keep stored URLs canonical and reject malformed authorities,
+                    # including invalid ports and whitespace in the hostname.
+                    if value != value.strip():
+                        raise ValueError()
+                    parsed = urlsplit(value)
+                    hostname = parsed.hostname
+                    parsed.port  # Accessing this validates the port range/syntax.
+                    if (parsed.scheme != "https" or not hostname
+                            or any(char.isspace() for char in hostname)
                             or parsed.username or parsed.password):
                         raise ValueError()
                 except ValueError:
