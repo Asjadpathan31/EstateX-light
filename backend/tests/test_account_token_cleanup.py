@@ -85,3 +85,55 @@ def test_cleanup_command_removes_expired_and_old_used_tokens(cleanup_client):
         assert remaining_after_rerun == {"c" * 64, "d" * 64}
         remaining_jtis_after_rerun = {row.jti for row in RevokedToken.query.all()}
         assert remaining_jtis_after_rerun == {"recent-revoked-jwt"}
+
+
+
+def test_uploaded_image_cleanup_deletes_only_expired_pending_assets(client, app, monkeypatch):
+    from datetime import datetime, timedelta
+    from click.testing import CliRunner
+    import cloudinary.uploader
+    from app import db
+    from app.models import UploadedImageAsset
+
+    app.config.update({
+        "CLOUDINARY_CLOUD_NAME": "test-cloud",
+        "CLOUDINARY_API_KEY": "test-key",
+        "CLOUDINARY_API_SECRET": "test-secret",
+    })
+    with app.app_context():
+        expired = UploadedImageAsset(
+            owner_id=1,
+            public_id="estatex/property-images/expired",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/expired.png",
+            status="pending",
+            created_at=datetime.utcnow() - timedelta(hours=25),
+        )
+        active = UploadedImageAsset(
+            owner_id=1,
+            public_id="estatex/property-images/active",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/active.png",
+            status="pending",
+            created_at=datetime.utcnow(),
+        )
+        attached = UploadedImageAsset(
+            owner_id=1,
+            public_id="estatex/property-images/attached",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/attached.png",
+            status="attached",
+            created_at=datetime.utcnow() - timedelta(days=5),
+        )
+        db.session.add_all([expired, active, attached])
+        db.session.commit()
+        expired_id, active_id, attached_id = expired.id, active.id, attached.id
+
+    deleted_public_ids = []
+    monkeypatch.setattr(cloudinary.uploader, "destroy", lambda public_id, **kwargs: (
+        deleted_public_ids.append(public_id) or {"result": "ok"}
+    ))
+    result = CliRunner().invoke(app.cli, ["cleanup-uploaded-images"])
+    assert result.exit_code == 0, result.output
+    assert deleted_public_ids == ["estatex/property-images/expired"]
+    with app.app_context():
+        assert db.session.get(UploadedImageAsset, expired_id) is None
+        assert db.session.get(UploadedImageAsset, active_id) is not None
+        assert db.session.get(UploadedImageAsset, attached_id) is not None
