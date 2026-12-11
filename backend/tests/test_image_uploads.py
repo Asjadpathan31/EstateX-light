@@ -1,0 +1,98 @@
+import io
+
+import pytest
+
+
+def _cloudinary_config(app):
+    app.config.update({
+        "CLOUDINARY_CLOUD_NAME": "test-cloud",
+        "CLOUDINARY_API_KEY": "test-key",
+        "CLOUDINARY_API_SECRET": "test-secret",
+    })
+
+
+def test_image_upload_is_disabled_without_cloudinary_credentials(client):
+    response = client.post("/api/uploads/image")
+    assert response.status_code == 503
+    assert response.get_json()["message"] == "Image uploads are not configured yet"
+
+
+def test_image_upload_requires_authentication(client, app):
+    _cloudinary_config(app)
+    response = client.post("/api/uploads/image")
+    assert response.status_code == 401
+
+
+def test_image_upload_rejects_non_image_content(client, app):
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload Tester",
+        "email": "upload-invalid@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(b"not an image"), "payload.jpg", "image/jpeg")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert "JPEG, PNG, and WebP" in response.get_json()["message"]
+
+
+def test_image_upload_rejects_mismatched_mime_type(client, app):
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload Tester",
+        "email": "upload-mismatch@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(b"\x89PNG\r\n\x1a\nvalid-ish-png"), "payload.jpg", "image/jpeg")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert "does not match" in response.get_json()["message"]
+
+
+def test_image_upload_returns_only_validated_cloudinary_metadata(client, app, monkeypatch):
+    import cloudinary.uploader
+
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload Tester",
+        "email": "upload-valid@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    captured = {}
+
+    def fake_upload(stream, **kwargs):
+        captured["options"] = kwargs
+        assert stream.read().startswith(b"\x89PNG\r\n\x1a\n")
+        return {
+            "secure_url": "https://res.cloudinary.com/test-cloud/image/upload/v1/estatex/property-images/test.png",
+            "public_id": "estatex/property-images/test",
+            "width": 800,
+            "height": 600,
+            "format": "png",
+            "bytes": 1024,
+        }
+
+    monkeypatch.setattr(cloudinary.uploader, "upload", fake_upload)
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(b"\x89PNG\r\n\x1a\nvalid-ish-png"), "home.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 201
+    image = response.get_json()["image"]
+    assert image["url"].startswith("https://")
+    assert image["public_id"] == "estatex/property-images/test"
+    assert captured["options"]["resource_type"] == "image"
+    assert captured["options"]["allowed_formats"] == ["jpg", "jpeg", "png", "webp"]
