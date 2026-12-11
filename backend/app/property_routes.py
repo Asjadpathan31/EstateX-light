@@ -1,10 +1,11 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
-from .models import Property, SavedProperty, ModerationAuditLog
+from .models import Property, SavedProperty, ModerationAuditLog, UploadedImageAsset
 from . import db, limiter
 import json
 import math
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 property_bp = Blueprint("property", __name__)
@@ -119,6 +120,44 @@ def _validate_property(data, partial=False):
     return errors
 
 
+def _attach_uploaded_assets(data, user_id, prop):
+    """Attach only pending assets owned by this user; detach removed assets for delayed cleanup."""
+    if "image_asset_ids" not in data:
+        return None
+    asset_ids = data["image_asset_ids"]
+    if (not isinstance(asset_ids, list) or len(asset_ids) > 10
+            or any(isinstance(value, bool) or not isinstance(value, int) or value <= 0 for value in asset_ids)
+            or len(set(asset_ids)) != len(asset_ids)):
+        return "Image asset IDs must be a unique list of up to 10 positive integers"
+
+    assets = UploadedImageAsset.query.filter(
+        UploadedImageAsset.id.in_(asset_ids),
+        UploadedImageAsset.owner_id == user_id,
+    ).all() if asset_ids else []
+    if len(assets) != len(asset_ids):
+        return "One or more uploaded images do not belong to this account"
+    if any(asset.property_id not in (None, prop.id) for asset in assets):
+        return "One or more uploaded images are already attached to another property"
+
+    supplied_urls = data.get("images", [])
+    if any(asset.secure_url not in supplied_urls for asset in assets):
+        return "Uploaded image URLs and asset IDs do not match"
+
+    keep_ids = set(asset_ids)
+    for old_asset in UploadedImageAsset.query.filter_by(property_id=prop.id, status="attached").all():
+        if old_asset.id not in keep_ids:
+            old_asset.property_id = None
+            old_asset.status = "pending"
+            old_asset.cleanup_after = datetime.utcnow() + timedelta(hours=24)
+
+    for asset in assets:
+        asset.property_id = prop.id
+        asset.status = "attached"
+        asset.attached_at = datetime.utcnow()
+        asset.cleanup_after = None
+    return None
+
+
 @property_bp.route("/", methods=["GET"])
 def get_all():
     page = max(request.args.get("page", 1, type=int) or 1, 1)
@@ -216,6 +255,11 @@ def add_property():
     )
     db.session.add(prop)
     try:
+        db.session.flush()
+        asset_error = _attach_uploaded_assets(data, user_id, prop)
+        if asset_error:
+            db.session.rollback()
+            return jsonify({"message": asset_error}), 400
         db.session.commit()
     except (IntegrityError, ValueError, TypeError):
         db.session.rollback()
@@ -250,6 +294,10 @@ def update_property(id):
             setattr(prop, field, value.strip() if isinstance(value, str) else value)
     if "amenities" in data: prop.amenities = json.dumps(data["amenities"])
     if "images" in data: prop.images = json.dumps(data["images"])
+    asset_error = _attach_uploaded_assets(data, user_id, prop)
+    if asset_error:
+        db.session.rollback()
+        return jsonify({"message": asset_error}), 400
     try:
         db.session.commit()
     except (IntegrityError, ValueError, TypeError):

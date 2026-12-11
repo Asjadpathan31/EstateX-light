@@ -1,9 +1,10 @@
-import os
+from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
-from . import limiter
+from . import db, limiter
+from .models import UploadedImageAsset
 
 upload_bp = Blueprint("uploads", __name__)
 
@@ -81,9 +82,28 @@ def upload_image():
         current_app.logger.error("Cloudinary returned an invalid image result")
         return jsonify({"message": "Image provider returned an invalid response"}), 502
 
+    asset = UploadedImageAsset(
+        owner_id=int(get_jwt_identity()),
+        public_id=public_id,
+        secure_url=secure_url,
+        status="pending",
+    )
+    db.session.add(asset)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        try:
+            cloudinary.uploader.destroy(public_id, resource_type="image")
+        except Exception:
+            current_app.logger.exception("Could not clean up Cloudinary asset after database failure")
+        current_app.logger.exception("Could not persist uploaded image ownership")
+        return jsonify({"message": "Image upload could not be registered. Please try again."}), 500
+
     return jsonify({
         "message": "Image uploaded",
         "image": {
+            "asset_id": asset.id,
             "url": secure_url,
             "public_id": public_id,
             "width": result.get("width"),

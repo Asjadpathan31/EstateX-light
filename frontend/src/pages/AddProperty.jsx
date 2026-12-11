@@ -24,7 +24,7 @@ export default function AddProperty() {
     price:'', location:'', city:'', state:'', pincode:'',
     bedrooms:'', bathrooms:'', area_sqft:'', floor:'', total_floors:'',
     facing:'', age_years:'', furnishing:'', parking:'', rera_number:'',
-    amenities:[], images:[], imgUrl:'',
+    amenities:[], images:[], imageAssets:[], imgUrl:'',
   })
 
   useEffect(() => {
@@ -42,7 +42,8 @@ export default function AddProperty() {
         age_years: data.age_years ?? '', furnishing: data.furnishing || '',
         parking: data.parking ?? '', rera_number: data.rera_number || '',
         amenities: Array.isArray(data.amenities) ? data.amenities : [],
-        images: Array.isArray(data.images) ? data.images : [], imgUrl: '',
+        images: Array.isArray(data.images) ? data.images : [],
+        imageAssets: Array.isArray(data.image_assets) ? data.image_assets : [], imgUrl: '',
       })
     }).catch(() => {
       if (active) { toast.error('Could not load this property for editing'); navigate('/dashboard') }
@@ -64,7 +65,7 @@ export default function AddProperty() {
     if (f.images.includes(url)) { toast.error('This image is already added'); return }
     setF(p => ({ ...p, images:[...p.images,url], imgUrl:'' }))
   }
-  const rmImg = i => setF(p => ({ ...p, images:p.images.filter((_,idx)=>idx!==i) }))
+  const rmImg = i => setF(p => { const removedUrl = p.images[i]; return { ...p, images:p.images.filter((_,idx)=>idx!==i), imageAssets:p.imageAssets.filter(asset => asset.url !== removedUrl) } })
 
   const uploadImage = async event => {
     const file = event.target.files?.[0]
@@ -93,7 +94,7 @@ export default function AddProperty() {
       })
       const url = data?.image?.url
       if (!url || !url.startsWith('https://')) throw new Error('Invalid image response')
-      setF(p => ({ ...p, images: p.images.includes(url) ? p.images : [...p.images, url] }))
+      setF(p => ({ ...p, images: p.images.includes(url) ? p.images : [...p.images, url], imageAssets: [...p.imageAssets.filter(asset => asset.id !== data.image.asset_id), { id: data.image.asset_id, url }] }))
       toast.success('Image uploaded securely')
     } catch (error) {
       toast.error(error.response?.data?.message || 'Image upload failed')
@@ -125,6 +126,7 @@ export default function AddProperty() {
     try {
       const payload = { ...f, price:+f.price, bedrooms:f.bedrooms?+f.bedrooms:null, bathrooms:f.bathrooms?+f.bathrooms:null, area_sqft:f.area_sqft?+f.area_sqft:null, floor:f.floor?+f.floor:null, total_floors:f.total_floors?+f.total_floors:null, age_years:f.age_years?+f.age_years:null, parking:f.parking?+f.parking:null }
       delete payload.imgUrl
+      payload.image_asset_ids = f.imageAssets.map(asset => asset.id)
       if (isEditing) {
         await API.put(`/properties/update/${id}`, payload)
         toast.success('Property updated successfully')

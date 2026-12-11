@@ -74,6 +74,7 @@ class Property(db.Model):
     saves = db.relationship("SavedProperty", backref="property", lazy=True, cascade="all, delete-orphan")
     reviews = db.relationship("Review", backref="property", lazy=True, cascade="all, delete-orphan")
     appointments = db.relationship("PropertyAppointment", backref="property", lazy=True, cascade="all, delete-orphan")
+    image_assets = db.relationship("UploadedImageAsset", backref="property", lazy=True)
 
     def to_dict(self, include_owner=False):
         data = {
@@ -98,6 +99,7 @@ class Property(db.Model):
             "parking": self.parking,
             "amenities": json.loads(self.amenities) if self.amenities else [],
             "images": json.loads(self.images) if self.images else [],
+            "image_assets": [asset.to_dict() for asset in self.image_assets if asset.status == "attached"],
             "is_featured": self.is_featured,
             "is_verified": self.is_verified,
             "is_available": self.is_available,
@@ -299,3 +301,24 @@ class AccountActionToken(db.Model):
     used_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     user = db.relationship("User", foreign_keys=[user_id])
+
+
+class UploadedImageAsset(db.Model):
+    """Tracks Cloudinary uploads and prevents cross-account asset attachment."""
+    __tablename__ = "uploaded_image_assets"
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="SET NULL"), nullable=True, index=True)
+    public_id = db.Column(db.String(255), nullable=False, unique=True)
+    secure_url = db.Column(db.String(2048), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending", index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    attached_at = db.Column(db.DateTime, nullable=True)
+    cleanup_after = db.Column(db.DateTime, nullable=True, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "url": self.secure_url,
+            "status": self.status,
+        }
