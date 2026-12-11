@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
-from .models import Property, SavedProperty
+from .models import Property, SavedProperty, ModerationAuditLog
 from . import db, limiter
 import json
 import math
@@ -288,3 +288,38 @@ def my_listings():
         user_id=int(get_jwt_identity()), is_available=True
     ).order_by(Property.created_at.desc()).all()
     return jsonify([p.to_dict() for p in props])
+
+
+@property_bp.route("/my-listings/archived", methods=["GET"])
+@jwt_required()
+@limiter.limit("30 per minute")
+def my_archived_listings():
+    props = Property.query.filter_by(
+        user_id=int(get_jwt_identity()), is_available=False
+    ).order_by(Property.updated_at.desc(), Property.created_at.desc()).all()
+    return jsonify([p.to_dict() for p in props])
+
+
+@property_bp.route("/restore/<int:id>", methods=["POST"])
+@jwt_required()
+@limiter.limit("10 per hour")
+def restore_property(id):
+    user_id = int(get_jwt_identity())
+    prop = db.get_or_404(Property, id)
+    if prop.user_id != user_id:
+        return jsonify({"message": "Unauthorized"}), 403
+    if prop.is_available:
+        return jsonify({"message": "This listing is already active"}), 409
+
+    before = {"is_available": False}
+    prop.is_available = True
+    db.session.add(ModerationAuditLog(
+        actor_id=user_id,
+        action="owner_listing_restored",
+        entity_type="property",
+        entity_id=prop.id,
+        before_data=json.dumps(before),
+        after_data=json.dumps({"is_available": True}),
+    ))
+    db.session.commit()
+    return jsonify({"message": "Listing restored", "property": prop.to_dict()})
