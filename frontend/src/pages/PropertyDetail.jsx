@@ -171,7 +171,7 @@ export default function PropertyDetail() {
             <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
               style={{ position:'relative', borderRadius:24, overflow:'hidden', height:'clamp(260px,45vw,500px)', marginBottom:20, background:'#fff' }}>
               <AnimatePresence mode="wait">
-                <motion.img key={imgIdx} src={imgs[imgIdx]} alt={prop.title}
+                <motion.img key={imgIdx} src={imgs[imgIdx]} alt={prop.title} referrerPolicy="no-referrer"
                   initial={{ opacity:0 }} animate={{ opacity:1 }} exit={{ opacity:0 }} transition={{ duration:0.3 }}
                   style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }}
                   onError={e => e.target.src = TYPE_IMAGES.default} />
