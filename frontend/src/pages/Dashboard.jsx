@@ -367,7 +367,8 @@ export default function Dashboard() {
                         <button onClick={() => updateAppointment(item.id,'reject')} className="btn btn-outline-amber">Decline</button>
                         <button onClick={() => proposeNewVisitTime(item.id)} className="btn btn-outline-amber">Suggest another time</button>
                       </>}
-                      {appointmentMode==='sent' && item.status==='reschedule_proposed' && <button onClick={() => updateAppointment(item.id,'accept_proposal')} className="btn btn-primary">Accept new time</button>}
+                      {appointmentMode==='sent' && item.status==='reschedule_proposed' && item.property?.is_available !== false && <button onClick={() => updateAppointment(item.id,'accept_proposal')} className="btn btn-primary">Accept new time</button>}
+                      {appointmentMode==='sent' && item.status==='reschedule_proposed' && item.property?.is_available === false && <p style={{ color:'#b45309', fontSize:13, marginTop:8 }}>This listing is archived. The proposed visit time can no longer be accepted.</p>}
                       {appointmentMode==='sent' && ['requested','accepted','reschedule_proposed'].includes(item.status) && <button onClick={() => updateAppointment(item.id,'cancel')} className="btn btn-outline-amber">Cancel visit</button>}
                     </div>
                   </div>
