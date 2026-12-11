@@ -14,6 +14,9 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const [tab, setTab]       = useState('overview')
   const [listings, setListings] = useState([])
+  const [archivedListings, setArchivedListings] = useState([])
+  const [loadArchived, setLoadArchived] = useState(false)
+  const [restoringId, setRestoringId] = useState(null)
   const [saved, setSaved]   = useState([])
   const [inbox, setInbox] = useState([])
   const [sentInquiries, setSentInquiries] = useState([])
@@ -35,6 +38,10 @@ export default function Dashboard() {
   const [pwLoad, setPwLoad] = useState(false)
 
   useEffect(() => {
+    if (tab==='listings' && !archivedListings.length) {
+      setLoadArchived(true)
+      API.get('/properties/my-listings/archived').then(r=>setArchivedListings(r.data)).catch(()=>toast.error('Could not load archived listings')).finally(()=>setLoadArchived(false))
+    }
     if ((tab==='listings' || tab==='overview') && !listings.length) {
       setLoadL(true)
       API.get('/properties/my-listings').then(r=>setListings(r.data)).catch(()=>{}).finally(()=>setLoadL(false))
@@ -63,6 +70,20 @@ export default function Dashboard() {
     try { await API.delete(`/properties/delete/${id}`); setListings(p=>p.filter(l=>l.id!==id)); toast.success('Listing archived') }
     catch { toast.error('Failed to delete') }
     setDelId(null)
+  }
+
+  const restoreListing = async id => {
+    setRestoringId(id)
+    try {
+      const response = await API.post(`/properties/restore/${id}`)
+      setArchivedListings(items => items.filter(item => item.id !== id))
+      setListings(items => [response.data.property, ...items.filter(item => item.id !== id)])
+      toast.success('Listing restored and visible again')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not restore listing')
+    } finally {
+      setRestoringId(null)
+    }
   }
 
   const removeSavedProperty = async id => {
@@ -271,6 +292,39 @@ export default function Dashboard() {
               </div>
             )}
           </motion.div>
+        )}
+
+        {/* ARCHIVED LISTINGS */}
+        {tab==='listings' && (
+          <section style={{ marginTop:28 }}>
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, marginBottom:14 }}>
+              <div>
+                <h2 className="font-display" style={{ fontSize:'1.35rem', color:'#0a1628' }}>Archived Listings</h2>
+                <p style={{ color:'#8694aa', fontSize:'.8rem', marginTop:3 }}>Only you can see these. Restore a listing to make it public again.</p>
+              </div>
+              <span style={{ color:'#8694aa', fontSize:'.8rem' }}>{archivedListings.length} archived</span>
+            </div>
+            {loadArchived ? (
+              <div className="skel" style={{ height:70, borderRadius:16 }} />
+            ) : archivedListings.length === 0 ? (
+              <p style={{ color:'#8694aa', fontSize:'.85rem', padding:'14px 0' }}>No archived listings.</p>
+            ) : (
+              <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+                {archivedListings.map(item => (
+                  <div key={item.id} className="card" style={{ borderRadius:16, padding:'14px 18px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:14, flexWrap:'wrap' }}>
+                    <div style={{ minWidth:0, flex:1 }}>
+                      <p style={{ color:'#0a1628', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{item.title}</p>
+                      <p style={{ color:'#8694aa', fontSize:'.78rem', marginTop:3 }}>{item.city} · {item.property_type} · {fmtPrice(item.price)}</p>
+                    </div>
+                    <button onClick={() => restoreListing(item.id)} disabled={restoringId===item.id}
+                      className="btn btn-outline-amber" style={{ padding:'8px 13px', borderRadius:10, cursor:restoringId===item.id?'wait':'pointer', opacity:restoringId===item.id?.6:1 }}>
+                      {restoringId===item.id ? 'Restoring…' : 'Restore Listing'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
         {/* SAVED */}
