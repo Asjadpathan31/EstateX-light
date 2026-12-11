@@ -115,14 +115,14 @@ def test_uploaded_image_cleanup_deletes_only_expired_pending_assets(client, app,
             created_at=datetime.utcnow() - timedelta(hours=25),
         )
         active = UploadedImageAsset(
-            owner_id=1,
+            owner_id=owner_id,
             public_id="estatex/property-images/active",
             secure_url="https://res.cloudinary.com/test-cloud/image/upload/active.png",
             status="pending",
             created_at=datetime.utcnow(),
         )
         attached = UploadedImageAsset(
-            owner_id=1,
+            owner_id=owner_id,
             public_id="estatex/property-images/attached",
             secure_url="https://res.cloudinary.com/test-cloud/image/upload/attached.png",
             status="attached",

@@ -785,11 +785,12 @@ def test_owner_cannot_restore_a_listing_archived_by_admin(client, app):
 
 def test_uploaded_image_asset_can_only_be_attached_by_its_owner(client, app):
     from app import db
-    from app.models import UploadedImageAsset
+    from app.models import UploadedImageAsset, User
 
     owner_token = _create_user(client, "asset-owner-api@example.com")
     other_token = _create_user(client, "asset-other-api@example.com")
-    owner_id = 1
+    with app.app_context():
+        owner_id = User.query.filter_by(email="asset-owner-api@example.com").one().id
     image_url = "https://res.cloudinary.com/test-cloud/image/upload/owned.png"
     with app.app_context():
         asset = UploadedImageAsset(
@@ -822,13 +823,15 @@ def test_uploaded_image_asset_can_only_be_attached_by_its_owner(client, app):
 def test_property_update_detaches_removed_uploaded_assets_for_delayed_cleanup(client, app):
     from datetime import datetime, timedelta
     from app import db
-    from app.models import UploadedImageAsset
+    from app.models import UploadedImageAsset, User
 
     token = _create_user(client, "asset-detach-api@example.com")
+    with app.app_context():
+        owner_id = User.query.filter_by(email="asset-detach-api@example.com").one().id
     image_url = "https://res.cloudinary.com/test-cloud/image/upload/detach.png"
     with app.app_context():
         asset = UploadedImageAsset(
-            owner_id=1,
+            owner_id=owner_id,
             public_id="estatex/property-images/detach",
             secure_url=image_url,
             status="pending",
