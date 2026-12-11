@@ -15,7 +15,7 @@ export default function AddProperty() {
   const isEditing = Boolean(id)
   const [loadingExisting, setLoadingExisting] = useState(Boolean(id))
   const [step, setStep]     = useState(0)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(false)\n  const [uploadingImage, setUploadingImage] = useState(false)
   const [err, setErr]       = useState({})
 
   const [f, setF] = useState({
@@ -64,6 +64,41 @@ export default function AddProperty() {
     setF(p => ({ ...p, images:[...p.images,url], imgUrl:'' }))
   }
   const rmImg = i => setF(p => ({ ...p, images:p.images.filter((_,idx)=>idx!==i) }))
+
+  const uploadImage = async event => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+      toast.error('Choose a JPEG, PNG or WebP image')
+      event.target.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Each image must be 5 MB or smaller')
+      event.target.value = ''
+      return
+    }
+    if (f.images.length >= 10) {
+      toast.error('You can add up to 10 images')
+      event.target.value = ''
+      return
+    }
+    setUploadingImage(true)
+    try {
+      const body = new FormData()
+      body.append('image', file)
+      const { data } = await API.post('/uploads/image', body)
+      const url = data?.image?.url
+      if (!url || !url.startsWith('https://')) throw new Error('Invalid image response')
+      setF(p => ({ ...p, images: p.images.includes(url) ? p.images : [...p.images, url] }))
+      toast.success('Image uploaded securely')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Image upload failed')
+    } finally {
+      setUploadingImage(false)
+      event.target.value = ''
+    }
+  }
 
   const validate = () => {
     const e = {}
@@ -235,15 +270,23 @@ export default function AddProperty() {
                 </div>
                 {/* Images */}
                 <div>
-                  <label className="lbl">Property Images (HTTPS URL · up to 10)</label>
-                  <div style={{ display:'flex', gap:8, marginTop:4 }}>
+                  <label className="lbl">Upload Property Images (JPEG, PNG, WebP · max 5 MB each · up to 10)</label>
+                  <div style={{ display:'flex', gap:8, marginTop:4, flexWrap:'wrap' }}>
+                    <label className="btn btn-primary" style={{ padding:'11px 18px', borderRadius:14, cursor:uploadingImage?'wait':'pointer', opacity:uploadingImage?0.6:1, display:'inline-flex', alignItems:'center', gap:7 }}>
+                      <Plus size={15} /> {uploadingImage ? 'Uploading…' : 'Choose & Upload'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadImage}
+                        disabled={uploadingImage || f.images.length>=10} style={{ display:'none' }} />
+                    </label>
+                    <span style={{ alignSelf:'center', color:'#8694aa', fontSize:'0.78rem' }}>or add an existing HTTPS image URL</span>
+                  </div>
+                  <div style={{ display:'flex', gap:8, marginTop:8 }}>
                     <input type="text" placeholder="https://example.com/property-photo.jpg" value={f.imgUrl}
                       onChange={e => s('imgUrl',e.target.value)}
                       onKeyDown={e => e.key==='Enter' && (e.preventDefault(), addImg())}
                       className="inp" style={{ flex:1, padding:'11px 14px', borderRadius:14 }} />
                     <motion.button whileTap={{ scale:0.95 }} onClick={addImg}
                       className="btn btn-primary" style={{ padding:'11px 18px', borderRadius:14, border:'none', cursor:'pointer', gap:5, flexShrink:0 }}>
-                      <Plus size={15} /> Add
+                      <Plus size={15} /> Add URL
                     </motion.button>
                   </div>
                   {f.images.length>0 && (
