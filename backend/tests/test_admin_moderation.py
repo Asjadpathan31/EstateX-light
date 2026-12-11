@@ -318,3 +318,35 @@ def test_owner_can_restore_self_archived_listing_but_not_admin_hidden_listing(cl
     assert client.get(
         f"/api/properties/{admin_hidden_id}"
     ).status_code == 404
+
+
+def test_only_listing_owner_can_restore_and_active_listing_cannot_be_restored(client):
+    owner = _create_user(client, "restore-auth-owner@example.com")
+    outsider = _create_user(client, "restore-auth-outsider@example.com")
+    owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    outsider_headers = {"Authorization": f"Bearer {outsider['access_token']}"}
+    listing_id = _create_listing(client, owner["access_token"])
+
+    # An active listing cannot be restored a second time.
+    already_active = client.post(
+        f"/api/properties/restore/{listing_id}", headers=owner_headers
+    )
+    assert already_active.status_code == 409
+
+    archived = client.delete(
+        f"/api/properties/delete/{listing_id}", headers=owner_headers
+    )
+    assert archived.status_code == 200
+
+    # Knowing an archived listing's ID does not grant restoration rights.
+    forbidden = client.post(
+        f"/api/properties/restore/{listing_id}", headers=outsider_headers
+    )
+    assert forbidden.status_code == 403
+    assert client.get(f"/api/properties/{listing_id}").status_code == 404
+
+    restored = client.post(
+        f"/api/properties/restore/{listing_id}", headers=owner_headers
+    )
+    assert restored.status_code == 200
+    assert restored.get_json()["property"]["is_available"] is True
