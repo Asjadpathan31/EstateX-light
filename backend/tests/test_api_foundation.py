@@ -154,8 +154,12 @@ def test_save_endpoint_toggles_saved_property(client, app):
     created = _create_property(client, token)
     property_id = created.get_json()["property"]["id"]
     headers = {"Authorization": f"Bearer {token}"}
-    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
-    assert client.post(f"/api/properties/save/{property_id}", headers=headers).status_code == 200
+    saved_response = client.post(f"/api/properties/save/{property_id}", headers=headers)
+    assert saved_response.status_code == 200
+    assert saved_response.get_json()["saved"] is True
+    removed_response = client.post(f"/api/properties/save/{property_id}", headers=headers)
+    assert removed_response.status_code == 200
+    assert removed_response.get_json()["saved"] is False
     with app.app_context():
         assert SavedProperty.query.filter_by(property_id=property_id).count() == 0
 
