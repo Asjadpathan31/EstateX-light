@@ -27,6 +27,7 @@ export default function Dashboard() {
   const [loadA, setLoadA] = useState(false)
   const [loadL, setLoadL]   = useState(false)
   const [loadS, setLoadS]   = useState(false)
+  const [removingSavedId, setRemovingSavedId] = useState(null)
   const [delId, setDelId]   = useState(null)
   const [pForm, setPForm]   = useState({ username:user?.username||'', phone:user?.phone||'', bio:user?.bio||'' })
   const [pLoad, setPLoad]   = useState(false)
@@ -62,6 +63,23 @@ export default function Dashboard() {
     try { await API.delete(`/properties/delete/${id}`); setListings(p=>p.filter(l=>l.id!==id)); toast.success('Listing archived') }
     catch { toast.error('Failed to delete') }
     setDelId(null)
+  }
+
+  const removeSavedProperty = async id => {
+    setRemovingSavedId(id)
+    try {
+      const response = await API.post(`/properties/save/${id}`)
+      if (response.data.saved === false) {
+        setSaved(items => items.filter(item => item.id !== id))
+        toast.success('Removed from saved properties')
+      } else {
+        toast.error('Could not remove saved property')
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not remove saved property')
+    } finally {
+      setRemovingSavedId(null)
+    }
   }
 
   const saveProfile = async () => {
@@ -279,6 +297,10 @@ export default function Dashboard() {
                     <Link to={`/properties/${p.id}`}>
                       <button style={{ padding:'6px 12px', borderRadius:10, background:'rgba(255,255,255,0.04)', border:'1px solid #1e1e2c', cursor:'pointer', color:'#4a5568', fontSize:'0.78rem' }}>View</button>
                     </Link>
+                    <button onClick={() => removeSavedProperty(p.id)} disabled={removingSavedId===p.id}
+                      style={{ padding:'6px 10px', borderRadius:10, background:'rgba(244,63,94,0.08)', border:'1px solid rgba(244,63,94,0.2)', cursor:removingSavedId===p.id?'wait':'pointer', color:'#e11d48', fontSize:'0.78rem', opacity:removingSavedId===p.id?0.6:1 }}>
+                      {removingSavedId===p.id ? 'Removing…' : 'Remove'}
+                    </button>
                   </motion.div>
                 ))}
               </div>
