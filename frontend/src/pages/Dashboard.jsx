@@ -320,10 +320,10 @@ export default function Dashboard() {
                       <span style={{ fontSize:'0.72rem', textTransform:'capitalize', borderRadius:20, padding:'5px 10px', background:'#f1f5f9', color:'#475569' }}>{item.status}</span>
                     </div>
                     <p style={{ color:'#4a5568', lineHeight:1.7, whiteSpace:'pre-wrap', overflowWrap:'anywhere' }}>{item.message}</p>
-                    {inquiryMode==='received' && item.status==='new' && (
+                    {inquiryMode==='received' && item.status!=='closed' && (
                       <div style={{ display:'flex', gap:8, marginTop:14 }}>
-                        <button onClick={() => updateInquiryStatus(item.id,'contacted')} className="btn btn-primary" style={{ padding:'8px 14px', borderRadius:10 }}>Mark Contacted</button>
-                        <button onClick={() => updateInquiryStatus(item.id,'closed')} className="btn btn-outline-amber" style={{ padding:'8px 14px', borderRadius:10 }}>Close</button>
+                        {item.status==='new' && <button onClick={() => updateInquiryStatus(item.id,'contacted')} className="btn btn-primary" style={{ padding:'8px 14px', borderRadius:10 }}>Mark Contacted</button>}
+                        <button onClick={() => updateInquiryStatus(item.id,'closed')} className="btn btn-outline-amber" style={{ padding:'8px 14px', borderRadius:10 }}>Close Inquiry</button>
                       </div>
                     )}
                   </div>
