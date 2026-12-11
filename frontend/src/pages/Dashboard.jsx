@@ -67,8 +67,13 @@ export default function Dashboard() {
   }, [tab])
 
   const doDelete = async id => {
-    try { await API.delete(`/properties/delete/${id}`); setListings(p=>p.filter(l=>l.id!==id)); toast.success('Listing archived') }
-    catch { toast.error('Failed to delete') }
+    const listing = listings.find(item => item.id === id)
+    try {
+      await API.delete(`/properties/delete/${id}`)
+      setListings(items => items.filter(item => item.id !== id))
+      if (listing) setArchivedListings(items => [listing, ...items.filter(item => item.id !== id)])
+      toast.success('Listing archived')
+    } catch { toast.error('Failed to archive listing') }
     setDelId(null)
   }
 
@@ -317,7 +322,7 @@ export default function Dashboard() {
                       <p style={{ color:'#8694aa', fontSize:'.78rem', marginTop:3 }}>{item.city} · {item.property_type} · {fmtPrice(item.price)}</p>
                     </div>
                     <button onClick={() => restoreListing(item.id)} disabled={restoringId===item.id}
-                      className="btn btn-outline-amber" style={{ padding:'8px 13px', borderRadius:10, cursor:restoringId===item.id?'wait':'pointer', opacity:restoringId===item.id?.6:1 }}>
+                      className="btn btn-outline-amber" style={{ padding:'8px 13px', borderRadius:10, cursor:restoringId===item.id?'wait':'pointer', opacity:restoringId===item.id ? 0.6 : 1 }}>
                       {restoringId===item.id ? 'Restoring…' : 'Restore Listing'}
                     </button>
                   </div>
