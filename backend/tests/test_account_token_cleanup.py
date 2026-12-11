@@ -95,6 +95,12 @@ def test_uploaded_image_cleanup_deletes_only_expired_pending_assets(client, app,
     from app import db
     from app.models import UploadedImageAsset
 
+    signup = client.post("/api/auth/signup", json={
+        "username": "Cleanup Owner",
+        "email": "cleanup-owner@example.com",
+        "password": "strongpass123",
+    })
+    owner_id = signup.get_json()["user"]["id"]
     app.config.update({
         "CLOUDINARY_CLOUD_NAME": "test-cloud",
         "CLOUDINARY_API_KEY": "test-key",
@@ -102,7 +108,7 @@ def test_uploaded_image_cleanup_deletes_only_expired_pending_assets(client, app,
     })
     with app.app_context():
         expired = UploadedImageAsset(
-            owner_id=1,
+            owner_id=owner_id,
             public_id="estatex/property-images/expired",
             secure_url="https://res.cloudinary.com/test-cloud/image/upload/expired.png",
             status="pending",
