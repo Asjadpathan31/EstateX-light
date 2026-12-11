@@ -105,3 +105,52 @@ def test_image_upload_returns_only_validated_cloudinary_metadata(client, app, mo
     assert image["public_id"] == "estatex/property-images/test"
     assert captured["options"]["resource_type"] == "image"
     assert captured["options"]["allowed_formats"] == ["jpg", "jpeg", "png", "webp"]
+
+
+def test_image_upload_rejects_files_over_five_mb(client, app):
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload Size Tester",
+        "email": "upload-oversize@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    oversized_png = b"\\x89PNG\\r\\n\\x1a\\n" + (b"x" * (5 * 1024 * 1024))
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(oversized_png), "large.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert "5 MB" in response.get_json()["message"]
+
+
+def test_image_upload_accepts_webp_signature(client, app, monkeypatch):
+    import cloudinary.uploader
+
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload WebP Tester",
+        "email": "upload-webp@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+
+    monkeypatch.setattr(cloudinary.uploader, "upload", lambda stream, **kwargs: {
+        "secure_url": "https://res.cloudinary.com/test-cloud/image/upload/test.webp",
+        "public_id": "estatex/property-images/test-webp",
+        "width": 640,
+        "height": 480,
+        "format": "webp",
+        "bytes": 512,
+    })
+    webp = b"RIFF" + (4).to_bytes(4, "little") + b"WEBP" + b"VP8 "
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(webp), "home.webp", "image/webp")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 201
+    assert response.get_json()["image"]["format"] == "webp"
