@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check, Plus, X, ArrowRight } from 'lucide-react'
 import API from '../api/api'
@@ -11,6 +11,9 @@ const PROP_TYPES = ['apartment','villa','house','commercial','plot','penthouse',
 
 export default function AddProperty() {
   const navigate = useNavigate()
+  const { id } = useParams()
+  const isEditing = Boolean(id)
+  const [loadingExisting, setLoadingExisting] = useState(Boolean(id))
   const [step, setStep]     = useState(0)
   const [loading, setLoading] = useState(false)
   const [err, setErr]       = useState({})
@@ -22,6 +25,29 @@ export default function AddProperty() {
     facing:'', age_years:'', furnishing:'', parking:'', rera_number:'',
     amenities:[], images:[], imgUrl:'',
   })
+
+  useEffect(() => {
+    if (!id) return
+    let active = true
+    API.get(`/properties/${id}`).then(({ data }) => {
+      if (!active) return
+      setF({
+        title: data.title || '', description: data.description || '',
+        listing_type: data.listing_type || 'sell', property_type: data.property_type || 'apartment',
+        price: data.price ?? '', location: data.location || '', city: data.city || '',
+        state: data.state || '', pincode: data.pincode || '', bedrooms: data.bedrooms ?? '',
+        bathrooms: data.bathrooms ?? '', area_sqft: data.area_sqft ?? '', floor: data.floor ?? '',
+        total_floors: data.total_floors ?? '', facing: data.facing || '',
+        age_years: data.age_years ?? '', furnishing: data.furnishing || '',
+        parking: data.parking ?? '', rera_number: data.rera_number || '',
+        amenities: Array.isArray(data.amenities) ? data.amenities : [],
+        images: Array.isArray(data.images) ? data.images : [], imgUrl: '',
+      })
+    }).catch(() => {
+      if (active) { toast.error('Could not load this property for editing'); navigate('/dashboard') }
+    }).finally(() => { if (active) setLoadingExisting(false) })
+    return () => { active = false }
+  }, [id, navigate])
 
   const s = (k, v) => { setF(p => ({ ...p, [k]: v })); setErr(p => ({ ...p, [k]:'' })) }
   const togAmenity = a => setF(p => ({ ...p, amenities: p.amenities.includes(a) ? p.amenities.filter(x=>x!==a) : [...p.amenities,a] }))
@@ -61,8 +87,13 @@ export default function AddProperty() {
     try {
       const payload = { ...f, price:+f.price, bedrooms:f.bedrooms?+f.bedrooms:null, bathrooms:f.bathrooms?+f.bathrooms:null, area_sqft:f.area_sqft?+f.area_sqft:null, floor:f.floor?+f.floor:null, total_floors:f.total_floors?+f.total_floors:null, age_years:f.age_years?+f.age_years:null, parking:f.parking?+f.parking:null }
       delete payload.imgUrl
-      await API.post('/properties/add', payload)
-      toast.success('Property listed! 🎉')
+      if (isEditing) {
+        await API.put(`/properties/update/${id}`, payload)
+        toast.success('Property updated successfully')
+      } else {
+        await API.post('/properties/add', payload)
+        toast.success('Property listed! 🎉')
+      }
       navigate('/dashboard')
     } catch (ex) { toast.error(ex.response?.data?.error || 'Failed to list') }
     finally { setLoading(false) }
@@ -79,12 +110,14 @@ export default function AddProperty() {
     </div>
   )
 
+  if (loadingExisting) return <div style={{ minHeight:'60vh', display:'grid', placeItems:'center', color:'#8694aa' }}>Loading property…</div>
+
   return (
     <div style={{ background:'#f7f8fc', minHeight:'100vh', paddingTop:72 }}>
       <div style={{ maxWidth:780, margin:'0 auto', padding:'40px 24px' }}>
         <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}>
-          <span className="eyebrow" style={{ marginBottom:10, display:'inline-flex' }}>New Listing</span>
-          <h1 className="font-display" style={{ fontSize:'2.4rem', fontWeight:700, color:'#0a1628', marginBottom:32 }}>List Your Property</h1>
+          <span className="eyebrow" style={{ marginBottom:10, display:'inline-flex' }}>{isEditing ? 'Edit Listing' : 'New Listing'}</span>
+          <h1 className="font-display" style={{ fontSize:'2.4rem', fontWeight:700, color:'#0a1628', marginBottom:32 }}>{isEditing ? 'Update Your Property' : 'List Your Property'}</h1>
         </motion.div>
 
         {/* Steps */}
@@ -288,7 +321,7 @@ export default function AddProperty() {
           ) : (
             <motion.button whileHover={{ scale:1.02 }} whileTap={{ scale:0.97 }} onClick={submit} disabled={loading}
               className="btn btn-primary" style={{ padding:'11px 28px', borderRadius:14, border:'none', cursor:loading?'not-allowed':'pointer', gap:8, opacity:loading?0.7:1 }}>
-              {loading ? <div style={{ width:16, height:16, borderRadius:'50%', border:'2px solid rgba(0,0,0,0.25)', borderTopColor:'#f7f8fc', animation:'spin 0.8s linear infinite' }} /> : <><Check size={15} /> Submit Listing</>}
+              {loading ? <div style={{ width:16, height:16, borderRadius:'50%', border:'2px solid rgba(0,0,0,0.25)', borderTopColor:'#f7f8fc', animation:'spin 0.8s linear infinite' }} /> : <><Check size={15} /> {isEditing ? 'Save Changes' : 'Submit Listing'}</>}
             </motion.button>
           )}
         </div>
