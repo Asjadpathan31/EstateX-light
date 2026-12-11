@@ -120,7 +120,7 @@ def create_app(test_config=None):
     from . import models
     from .account_token_maintenance import register_account_action_token_cleanup
     register_account_action_token_cleanup(app)
-    from .auth import auth
+    from .upload_routes import upload_bp\n    from .auth import auth
     from .property_routes import property_bp
     from .user_routes import user_bp
     from .review_routes import review_bp
@@ -131,7 +131,7 @@ def create_app(test_config=None):
     from .routes import main
 
     app.register_blueprint(main)
-    app.register_blueprint(auth, url_prefix="/api/auth")
+    app.register_blueprint(auth, url_prefix="/api/auth")\n    app.register_blueprint(upload_bp, url_prefix="/api/uploads")
     app.register_blueprint(property_bp, url_prefix="/api/properties")
     app.register_blueprint(user_bp, url_prefix="/api/users")
     app.register_blueprint(review_bp, url_prefix="/api/reviews")
