@@ -101,18 +101,24 @@ def test_inquiry_rejects_self_contact_and_malformed_payloads(client):
         })
         assert response.status_code == 400
 
+    # Keep the validation assertions independent of the production 5/minute
+    # creation limit: each remaining request gets its own test-client IP.
+    client.environ_base["REMOTE_ADDR"] = "10.254.0.1"
     short_message = client.post("/api/inquiries/", headers=headers, json={
         "property_id": property_id, "message": "short",
     })
+    client.environ_base["REMOTE_ADDR"] = "10.254.0.2"
     long_message = client.post("/api/inquiries/", headers=headers, json={
         "property_id": property_id, "message": "x" * 2001,
     })
+    client.environ_base["REMOTE_ADDR"] = "10.254.0.3"
     non_text = client.post("/api/inquiries/", headers=headers, json={
         "property_id": property_id, "message": 123,
     })
     assert short_message.status_code == long_message.status_code == non_text.status_code == 400
 
     own_listing = _listing(client, seller)
+    client.environ_base["REMOTE_ADDR"] = "10.254.0.4"
     self_contact = client.post("/api/inquiries/", headers={
         "Authorization": f"Bearer {seller}",
     }, json={"property_id": own_listing, "message": "I am trying to contact myself here."})
