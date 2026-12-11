@@ -321,10 +321,14 @@ export default function Dashboard() {
                       <p style={{ color:'#0a1628', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{item.title}</p>
                       <p style={{ color:'#8694aa', fontSize:'.78rem', marginTop:3 }}>{item.city} · {item.property_type} · {fmtPrice(item.price)}</p>
                     </div>
-                    <button onClick={() => restoreListing(item.id)} disabled={restoringId===item.id}
-                      className="btn btn-outline-amber" style={{ padding:'8px 13px', borderRadius:10, cursor:restoringId===item.id?'wait':'pointer', opacity:restoringId===item.id ? 0.6 : 1 }}>
-                      {restoringId===item.id ? 'Restoring…' : 'Restore Listing'}
-                    </button>
+                    {item.can_restore === false ? (
+                      <span style={{ color:'#b45309', fontSize:'.78rem' }}>Unavailable by administrator — contact support</span>
+                    ) : (
+                      <button onClick={() => restoreListing(item.id)} disabled={restoringId===item.id}
+                        className="btn btn-outline-amber" style={{ padding:'8px 13px', borderRadius:10, cursor:restoringId===item.id?'wait':'pointer', opacity:restoringId===item.id ? 0.6 : 1 }}>
+                        {restoringId===item.id ? 'Restoring…' : 'Restore Listing'}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
