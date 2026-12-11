@@ -740,3 +740,33 @@ def test_owner_can_view_and_restore_only_their_archived_listing(client, app):
         ).one()
         assert log.before_data == '{"is_available": false}'
         assert log.after_data == '{"is_available": true}'
+
+
+
+def test_owner_cannot_restore_a_listing_archived_by_admin(client, app):
+    from app import db
+    from app.models import User
+
+    owner_token = _create_user(client, "admin-hidden-owner@example.com")
+    admin_token = _create_user(client, "admin-hidden-moderator@example.com")
+    listing_id = _create_property(client, owner_token).get_json()["property"]["id"]
+    with app.app_context():
+        admin = User.query.filter_by(email="admin-hidden-moderator@example.com").first()
+        admin.role = "admin"
+        db.session.commit()
+
+    hidden = client.patch(
+        f"/api/admin/properties/{listing_id}/moderation",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"is_available": False},
+    )
+    assert hidden.status_code == 200
+
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    archived = client.get("/api/properties/my-listings/archived", headers=owner_headers)
+    assert archived.status_code == 200
+    assert archived.get_json()[0]["can_restore"] is False
+
+    restore = client.post(f"/api/properties/restore/{listing_id}", headers=owner_headers)
+    assert restore.status_code == 409
+    assert client.get(f"/api/properties/{listing_id}").status_code == 404
