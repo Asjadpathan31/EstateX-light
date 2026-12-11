@@ -56,6 +56,7 @@ function AppRoutes() {
         <Route path="/properties"     element={<Properties />} />
         <Route path="/properties/:id" element={<PropertyDetail />} />
         <Route path="/add-property"   element={<Protected><AddProperty /></Protected>} />
+        <Route path="/edit-property/:id" element={<Protected><AddProperty /></Protected>} />
         <Route path="/dashboard"      element={<Protected><Dashboard /></Protected>} />
         <Route path="/admin"           element={<Protected><AdminProtected><AdminDashboard /></AdminProtected></Protected>} />
         <Route path="*"               element={<Navigate to="/" replace />} />
