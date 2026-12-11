@@ -54,7 +54,7 @@ The backend provides a safe, repeatable cleanup command for expired account-acti
 flask --app run:app cleanup-account-action-tokens
 ```
 
-Schedule it as a daily provider job and monitor its exit status/output. The command does not create the schedule automatically.
+Schedule it as a daily provider job and monitor its exit status/output. The free GitHub Actions maintenance workflow in `.github/workflows/maintenance.yml` can run both cleanup commands daily after it is merged into the default branch. Add repository Actions secrets `DATABASE_URL` (an externally reachable PostgreSQL connection string), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. The workflow skips safely when any required secret is missing. GitHub-hosted runner usage is subject to the repository's included Actions quota; no paid cron service is required.
 
 ## Production-readiness limitations
 
@@ -64,7 +64,7 @@ A successful build or CI run does not by itself mean the service is production-r
 - Configure and test SMTP delivery for email verification and password recovery.
 - Configure shared Redis rate-limit storage if deploying multiple instances.
 - Schedule and monitor account-action-token cleanup.
-- Schedule `flask --app run:app cleanup-uploaded-images` at least daily after Cloudinary credentials are configured. The command processes up to 100 expired pending assets per run; monitor its output and retry schedule. Use a hosting cron service or external scheduler and account for any plan charges.
+- The GitHub Actions maintenance workflow runs `cleanup-account-action-tokens` and `cleanup-uploaded-images` daily at 02:17 UTC after it is merged into the default branch and the required repository secrets are configured. It processes up to 100 uploaded-image assets per run. Check the Actions run history; no paid cron service is needed.
 - Configure all three Cloudinary credentials and test authenticated property-image uploads in the deployed environment. The Render Blueprint exposes the three credentials as unsynced secrets; enter them in the service dashboard. The API accepts JPEG, PNG, and WebP up to 5 MB, verifies file signatures, and stores optimized images in the `estatex/property-images` folder. Existing URL metadata remains supported. Uploaded assets are owner-bound in the database; schedule the cleanup command daily to remove abandoned or detached images after the 24-hour grace period. Add malware/content moderation scanning before broad public uploads.
 - Run browser-level end-to-end checks against the deployed environment, including signup/verification, login/refresh/logout, password recovery, listings, inquiries, appointments, and authorization boundaries.
 - Verify health checks, logs, backups, restore procedures, and rollback before inviting real users.
