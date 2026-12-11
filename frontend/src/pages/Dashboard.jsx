@@ -362,10 +362,14 @@ export default function Dashboard() {
                     {item.note && <p style={{ color:'#4a5568', marginTop:10 }}>{item.note}</p>}
                     {item.proposed_at && <p style={{ color:'#b78b27', marginTop:10 }}>Suggested time: {fmtDate(item.proposed_at)}</p>}
                     <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:14 }}>
-                      {appointmentMode==='received' && item.status==='requested' && <>
+                      {appointmentMode==='received' && item.status==='requested' && item.property?.is_available !== false && <>
                         <button onClick={() => updateAppointment(item.id,'accept')} className="btn btn-primary">Accept</button>
                         <button onClick={() => updateAppointment(item.id,'reject')} className="btn btn-outline-amber">Decline</button>
                         <button onClick={() => proposeNewVisitTime(item.id)} className="btn btn-outline-amber">Suggest another time</button>
+                      </>}
+                      {appointmentMode==='received' && item.status==='requested' && item.property?.is_available === false && <>
+                        <p style={{ color:'#b45309', fontSize:13, marginTop:8 }}>This listing is archived. You can decline this pending visit, but cannot accept or reschedule it.</p>
+                        <button onClick={() => updateAppointment(item.id,'reject')} className="btn btn-outline-amber">Decline</button>
                       </>}
                       {appointmentMode==='sent' && item.status==='reschedule_proposed' && item.property?.is_available !== false && <button onClick={() => updateAppointment(item.id,'accept_proposal')} className="btn btn-primary">Accept new time</button>}
                       {appointmentMode==='sent' && item.status==='reschedule_proposed' && item.property?.is_available === false && <p style={{ color:'#b45309', fontSize:13, marginTop:8 }}>This listing is archived. The proposed visit time can no longer be accepted.</p>}
