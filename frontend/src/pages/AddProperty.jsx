@@ -87,7 +87,7 @@ export default function AddProperty() {
     try {
       const body = new FormData()
       body.append('image', file)
-      const { data } = await API.post('/uploads/image', body)
+      const { data } = await API.post('/uploads/image', body, {\n        headers: { 'Content-Type': 'multipart/form-data' },\n      })
       const url = data?.image?.url
       if (!url || !url.startsWith('https://')) throw new Error('Invalid image response')
       setF(p => ({ ...p, images: p.images.includes(url) ? p.images : [...p.images, url] }))
