@@ -265,6 +265,9 @@ def test_property_images_require_valid_https_urls_and_limit_count(client):
         "javascript:alert(1)",
         "https:///missing-host.jpg",
         "https://user:pass@example.com/photo.jpg",
+        " https://example.com/photo.jpg",
+        "https://example.com:invalid/photo.jpg",
+        "https://exa mple.com/photo.jpg",
     ):
         response = client.post("/api/properties/add", headers=headers,
                                json={**base, "images": [invalid_url]})
