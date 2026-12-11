@@ -15,7 +15,8 @@ export default function AddProperty() {
   const isEditing = Boolean(id)
   const [loadingExisting, setLoadingExisting] = useState(Boolean(id))
   const [step, setStep]     = useState(0)
-  const [loading, setLoading] = useState(false)\n  const [uploadingImage, setUploadingImage] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [err, setErr]       = useState({})
 
   const [f, setF] = useState({
