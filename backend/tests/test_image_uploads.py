@@ -186,8 +186,9 @@ def test_upload_persists_owner_bound_asset_and_returns_asset_id(client, app, mon
     )
     assert response.status_code == 201
     asset_id = response.get_json()["image"]["asset_id"]
-    asset = db.session.get(UploadedImageAsset, asset_id)
-    assert asset is not None
-    assert asset.owner_id == int(signup.get_json()["user"]["id"])
-    assert asset.property_id is None
-    assert asset.status == "pending"
+    with app.app_context():
+        asset = db.session.get(UploadedImageAsset, asset_id)
+        assert asset is not None
+        assert asset.owner_id == int(signup.get_json()["user"]["id"])
+        assert asset.property_id is None
+        assert asset.status == "pending"

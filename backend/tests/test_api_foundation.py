@@ -780,3 +780,87 @@ def test_owner_cannot_restore_a_listing_archived_by_admin(client, app):
     restore = client.post(f"/api/properties/restore/{listing_id}", headers=owner_headers)
     assert restore.status_code == 409
     assert client.get(f"/api/properties/{listing_id}").status_code == 404
+
+
+
+def test_uploaded_image_asset_can_only_be_attached_by_its_owner(client, app):
+    from app import db
+    from app.models import UploadedImageAsset
+
+    owner_token = _create_user(client, "asset-owner-api@example.com")
+    other_token = _create_user(client, "asset-other-api@example.com")
+    owner_id = 1
+    image_url = "https://res.cloudinary.com/test-cloud/image/upload/owned.png"
+    with app.app_context():
+        asset = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/property-images/api-owned",
+            secure_url=image_url,
+            status="pending",
+        )
+        db.session.add(asset)
+        db.session.commit()
+        asset_id = asset.id
+
+    response = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {other_token}",
+    }, json={
+        "title": "Other user's property",
+        "description": "Should not attach someone else's image",
+        "price": 2500000,
+        "location": "Kothrud",
+        "city": "Pune",
+        "property_type": "apartment",
+        "listing_type": "sell",
+        "images": [image_url],
+        "image_asset_ids": [asset_id],
+    })
+    assert response.status_code == 400
+    assert "do not belong" in response.get_json()["message"]
+
+
+def test_property_update_detaches_removed_uploaded_assets_for_delayed_cleanup(client, app):
+    from datetime import datetime, timedelta
+    from app import db
+    from app.models import UploadedImageAsset
+
+    token = _create_user(client, "asset-detach-api@example.com")
+    image_url = "https://res.cloudinary.com/test-cloud/image/upload/detach.png"
+    with app.app_context():
+        asset = UploadedImageAsset(
+            owner_id=1,
+            public_id="estatex/property-images/detach",
+            secure_url=image_url,
+            status="pending",
+        )
+        db.session.add(asset)
+        db.session.commit()
+        asset_id = asset.id
+
+    created = client.post("/api/properties/add", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={
+        "title": "Image lifecycle property",
+        "description": "Used to verify uploaded image association",
+        "price": 3500000,
+        "location": "Baner",
+        "city": "Pune",
+        "property_type": "apartment",
+        "listing_type": "sell",
+        "images": [image_url],
+        "image_asset_ids": [asset_id],
+    })
+    assert created.status_code == 201
+    property_id = created.get_json()["property"]["id"]
+    assert created.get_json()["property"]["image_assets"][0]["id"] == asset_id
+
+    updated = client.put(f"/api/properties/update/{property_id}", headers={
+        "Authorization": f"Bearer {token}",
+    }, json={"images": [], "image_asset_ids": []})
+    assert updated.status_code == 200
+    with app.app_context():
+        detached = db.session.get(UploadedImageAsset, asset_id)
+        assert detached.property_id is None
+        assert detached.status == "pending"
+        assert detached.cleanup_after is not None
+        assert detached.cleanup_after >= datetime.utcnow() + timedelta(hours=23, minutes=59)
