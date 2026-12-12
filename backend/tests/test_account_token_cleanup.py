@@ -125,12 +125,23 @@ def test_uploaded_image_cleanup_deletes_only_expired_pending_assets(client, app,
             owner_id=owner_id,
             public_id="estatex/property-images/attached",
             secure_url="https://res.cloudinary.com/test-cloud/image/upload/attached.png",
+            purpose="property",
             status="attached",
             created_at=datetime.utcnow() - timedelta(days=5),
         )
-        db.session.add_all([expired, active, attached])
+        attached_avatar = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/profile-images/attached-avatar",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/attached-avatar.png",
+            purpose="avatar",
+            status="attached",
+            created_at=datetime.utcnow() - timedelta(days=5),
+        )
+        db.session.add_all([expired, active, attached, attached_avatar])
         db.session.commit()
-        expired_id, active_id, attached_id = expired.id, active.id, attached.id
+        expired_id, active_id, attached_id, attached_avatar_id = (
+            expired.id, active.id, attached.id, attached_avatar.id
+        )
 
     deleted_public_ids = []
     monkeypatch.setattr(cloudinary.uploader, "destroy", lambda public_id, **kwargs: (
@@ -143,3 +154,5 @@ def test_uploaded_image_cleanup_deletes_only_expired_pending_assets(client, app,
         assert db.session.get(UploadedImageAsset, expired_id) is None
         assert db.session.get(UploadedImageAsset, active_id) is not None
         assert db.session.get(UploadedImageAsset, attached_id) is not None
+        # An attached avatar is live user profile data and must never be swept.
+        assert db.session.get(UploadedImageAsset, attached_avatar_id) is not None
