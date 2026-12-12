@@ -39,6 +39,16 @@ export default function Dashboard() {
   const [pw, setPw]         = useState({ old_password:'', new_password:'', confirm:'' })
   const [pwLoad, setPwLoad] = useState(false)
 
+  // Keep the preview in sync when the authenticated profile loads or changes.
+  useEffect(() => {
+    if (!avatarFile) setAvatarPreview(user?.avatar || '')
+  }, [user?.avatar, avatarFile])
+
+  // Release temporary object URLs when a new preview replaces them or the page unmounts.
+  useEffect(() => () => {
+    if (avatarPreview.startsWith('blob:')) URL.revokeObjectURL(avatarPreview)
+  }, [avatarPreview])
+
   useEffect(() => {
     if (tab==='listings' && !archivedListings.length) {
       setLoadArchived(true)
@@ -118,7 +128,7 @@ export default function Dashboard() {
         const formData = new FormData()
         formData.append('image', avatarFile)
         formData.append('purpose', 'avatar')
-        const uploaded = await API.post('/uploads/image', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+        const uploaded = await API.post('/uploads/image', formData, { headers: { 'Content-Type': undefined } })
         payload.avatar_asset_id = uploaded.data.image.asset_id
       }
       const res = await API.put('/users/profile', payload)
