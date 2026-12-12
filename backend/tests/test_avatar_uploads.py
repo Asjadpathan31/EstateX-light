@@ -102,3 +102,31 @@ def test_upload_rejects_unknown_image_purpose(client, app, monkeypatch):
     response = client.post("/api/uploads/image", headers={"Authorization": f"Bearer {signup['access_token']}"},
         data={"purpose": "unknown", "image": (io.BytesIO(b"\\x89PNG\\r\\n\\x1a\\nimage-data"), "avatar.png", "image/png")}, content_type="multipart/form-data")
     assert response.status_code == 400
+
+
+def test_property_listing_rejects_avatar_asset(client, app):
+    signup = client.post("/api/auth/signup", json={"username": "Avatar Property", "email": "avatar-property@example.com", "password": "strongpass123"}).get_json()
+    with app.app_context():
+        user = User.query.filter_by(email="avatar-property@example.com").one()
+        asset = UploadedImageAsset(
+            owner_id=user.id,
+            public_id="avatar-not-property",
+            secure_url="https://res.cloudinary.com/test/avatar-not-property.png",
+            purpose="avatar",
+            status="pending",
+        )
+        db.session.add(asset)
+        db.session.commit()
+        asset_id = asset.id
+    response = client.post("/api/properties/add", headers={"Authorization": f"Bearer {signup['access_token']}"}, json={
+        "title": "Avatar isolation test",
+        "description": "An avatar must never be used as a property photo.",
+        "price": 2500000,
+        "location": "Kothrud",
+        "city": "Pune",
+        "property_type": "apartment",
+        "images": ["https://res.cloudinary.com/test/avatar-not-property.png"],
+        "image_asset_ids": [asset_id],
+    })
+    assert response.status_code == 400
+    assert "not property images" in response.get_json()["message"]
