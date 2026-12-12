@@ -233,3 +233,75 @@ def test_upload_removes_cloudinary_image_when_asset_registration_fails(client, a
 
     assert response.status_code == 500
     assert destroyed == [(public_id, {"resource_type": "image"})]
+
+
+def test_property_image_asset_is_owner_bound_single_listing_and_detached_safely(client, app):
+    from app.models import UploadedImageAsset, User, Property
+    from datetime import datetime, timedelta
+
+    signup = client.post("/api/auth/signup", json={
+        "username": "Property Asset Owner",
+        "email": "property-asset-owner@example.com",
+        "password": "strongpass123",
+    }).get_json()
+    token = signup["access_token"]
+    owner_id = signup["user"]["id"]
+
+    with app.app_context():
+        asset = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/property-images/lifecycle",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/lifecycle.png",
+            purpose="property",
+            status="pending",
+        )
+        db.session.add(asset)
+        db.session.commit()
+        asset_id = asset.id
+        asset_url = asset.secure_url
+
+    headers = {"Authorization": f"Bearer {token}"}
+    property_payload = {
+        "title": "Asset lifecycle home",
+        "description": "A property used to test image ownership and lifecycle.",
+        "price": 3500000,
+        "location": "Baner",
+        "city": "Pune",
+        "property_type": "apartment",
+        "images": [asset_url],
+        "image_asset_ids": [asset_id],
+    }
+    created = client.post("/api/properties/add", headers=headers, json=property_payload)
+    assert created.status_code == 201, created.get_json()
+    property_id = created.get_json()["property"]["id"]
+
+    with app.app_context():
+        attached = db.session.get(UploadedImageAsset, asset_id)
+        assert attached.property_id == property_id
+        assert attached.status == "attached"
+        assert attached.cleanup_after is None
+
+    # A second listing cannot claim an image already attached elsewhere.
+    duplicate = client.post(
+        "/api/properties/add",
+        headers=headers,
+        environ_base={"REMOTE_ADDR": "192.0.2.77"},
+        json={**property_payload, "title": "Second listing"},
+    )
+    assert duplicate.status_code == 400
+    assert "already attached" in duplicate.get_json()["message"]
+
+    # Removing the photo from the original listing detaches it and gives the
+    # delayed cleanup job a 24-hour grace period.
+    updated = client.put(
+        f"/api/properties/update/{property_id}",
+        headers=headers,
+        json={"images": [], "image_asset_ids": []},
+    )
+    assert updated.status_code == 200, updated.get_json()
+    with app.app_context():
+        detached = db.session.get(UploadedImageAsset, asset_id)
+        assert detached.property_id is None
+        assert detached.status == "pending"
+        assert detached.cleanup_after is not None
+        assert detached.cleanup_after >= datetime.utcnow() + timedelta(hours=23, minutes=59)
