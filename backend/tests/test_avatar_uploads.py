@@ -100,7 +100,7 @@ def test_upload_rejects_unknown_image_purpose(client, app, monkeypatch):
     signup = client.post("/api/auth/signup", json={"username": "Purpose User", "email": "avatar-purpose@example.com", "password": "strongpass123"}).get_json()
     monkeypatch.setattr(cloudinary.uploader, "upload", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("provider must not be called")))
     response = client.post("/api/uploads/image", headers={"Authorization": f"Bearer {signup['access_token']}"},
-        data={"purpose": "unknown", "image": (io.BytesIO(b"\\x89PNG\\r\\n\\x1a\\nimage-data"), "avatar.png", "image/png")}, content_type="multipart/form-data")
+        data={"purpose": "unknown", "image": (io.BytesIO(bytes([137]) + b"PNG\r\n" + bytes([26]) + b"\nimage-data"), "avatar.png", "image/png")}, content_type="multipart/form-data")
     assert response.status_code == 400
 
 
