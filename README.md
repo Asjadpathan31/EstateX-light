@@ -9,7 +9,7 @@ EstateX is a React + Flask real-estate application with property discovery, list
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 python seed.py
@@ -40,7 +40,8 @@ Before accepting real users or data, configure all production environment variab
 - `DATABASE_URL`: managed persistent PostgreSQL; never use SQLite for production.
 - `FRONTEND_BASE_URL`: the final HTTPS URL served by the unified service.
 - `MAIL_SERVER`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`: working SMTP credentials and sender.
-- `MAIL_USE_TLS=true`: SMTP STARTTLS.\n- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: Cloudinary server-side credentials for direct image uploads. Keep the API secret private; the frontend never receives it.
+- `MAIL_USE_TLS=true`: SMTP STARTTLS.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: Cloudinary server-side credentials for direct image uploads. Keep the API secret private; the frontend never receives it.
 - `FRONTEND_ORIGINS`: exact allowed browser origins. For same-origin deployment, keep the deployed app origin; add other origins only when intentionally supporting them.
 - `RATELIMIT_STORAGE_URI`: configure shared Redis-compatible storage before running multiple app instances. The default in-memory limiter is per-process and is not sufficient for coordinated multi-instance limits.
 
