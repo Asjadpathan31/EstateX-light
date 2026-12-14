@@ -17,10 +17,29 @@ def update_profile():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"message": "A JSON object is required"}), 400
-    for field in ("username", "phone", "bio"):
-        if field in data:
-            value = data[field]
-            setattr(user, field, value.strip() if isinstance(value, str) else value)
+    profile_fields = ("username", "phone", "bio")
+    validated_profile = {}
+    for field in profile_fields:
+        if field not in data:
+            continue
+        value = data[field]
+        if field == "username":
+            if not isinstance(value, str) or not value.strip() or len(value.strip()) > 100:
+                return jsonify({"message": "Username must be text between 1 and 100 characters"}), 400
+            validated_profile[field] = value.strip()
+        elif value is None and field in {"phone", "bio"}:
+            validated_profile[field] = None
+        elif not isinstance(value, str):
+            return jsonify({"message": f"{field.capitalize()} must be text or null"}), 400
+        else:
+            value = value.strip()
+            maximum = 20 if field == "phone" else 2000
+            if len(value) > maximum:
+                return jsonify({"message": f"{field.capitalize()} must be at most {maximum} characters"}), 400
+            validated_profile[field] = value
+
+    for field, value in validated_profile.items():
+        setattr(user, field, value)
 
     previous_avatar = db.session.get(UploadedImageAsset, user.avatar_asset_id) if user.avatar_asset_id else None
     if "avatar_asset_id" in data:
