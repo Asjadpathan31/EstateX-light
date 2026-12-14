@@ -148,7 +148,7 @@ def _attach_uploaded_assets(data, user_id, prop):
     if (len(assets) != len(asset_ids)
             or any(asset.purpose != "property" for asset in assets)
             or any(asset.status not in {"pending", "attached"} for asset in assets)):
-        return "One or more uploaded images do not belong to this account or are not available property images"
+        return "One or more uploaded images are not property images available to this account"
     if any(asset.property_id not in (None, prop.id) for asset in assets):
         return "One or more uploaded images are already attached to another property"
 
