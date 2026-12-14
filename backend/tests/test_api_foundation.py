@@ -1080,3 +1080,47 @@ def test_archived_listing_keeps_appointment_history_but_blocks_new_acceptance(cl
         assert retained is not None
         assert retained.property_id == listing_id
         assert retained.status == "cancelled"
+
+
+
+def test_archiving_property_preserves_report_history_in_admin_queue(client, app):
+    from app import db
+    from app.models import PropertyReport, User
+
+    seller_token = _create_user(client, "archive-report-seller@example.com")
+    reporter_token = _create_user(client, "archive-report-user@example.com")
+    admin_token = _create_user(client, "archive-report-admin@example.com")
+    listing_id = _create_property(client, seller_token).get_json()["property"]["id"]
+
+    report = client.post(f"/api/reports/properties/{listing_id}", headers={
+        "Authorization": f"Bearer {reporter_token}",
+    }, json={
+        "reason": "incorrect_information",
+        "details": "The listing details need to be checked.",
+    })
+    assert report.status_code == 201
+    report_id = report.get_json()["report"]["id"]
+
+    archived = client.delete(f"/api/properties/delete/{listing_id}", headers={
+        "Authorization": f"Bearer {seller_token}",
+    })
+    assert archived.status_code == 200
+
+    with app.app_context():
+        admin = User.query.filter_by(email="archive-report-admin@example.com").one()
+        admin.role = "admin"
+        db.session.commit()
+        retained = db.session.get(PropertyReport, report_id)
+        assert retained is not None
+        assert retained.property_id == listing_id
+        assert retained.status == "open"
+
+    queue = client.get("/api/admin/reports", headers={
+        "Authorization": f"Bearer {admin_token}",
+    })
+    assert queue.status_code == 200
+    matching = [item for item in queue.get_json()["reports"] if item["id"] == report_id]
+    assert len(matching) == 1
+    assert matching[0]["property"]["id"] == listing_id
+    assert matching[0]["property"]["is_available"] is False
+    assert matching[0]["status"] == "open"
