@@ -11,7 +11,7 @@ def register_uploaded_image_cleanup(app):
     @app.cli.command("cleanup-uploaded-images")
     def cleanup_uploaded_images():
         """Delete abandoned or detached Cloudinary images older than 24 hours."""
-        from .models import UploadedImageAsset
+        from .models import UploadedImageAsset, User
 
         cloud_name = current_app.config.get("CLOUDINARY_CLOUD_NAME")
         api_key = current_app.config.get("CLOUDINARY_API_KEY")
@@ -30,8 +30,15 @@ def register_uploaded_image_cleanup(app):
         )
         now = datetime.utcnow()
         abandoned_before = now - timedelta(hours=24)
+        # A stale status must never override a live association. Protect both
+        # property links and the user's active avatar foreign-key reference.
+        active_avatar_reference = db.exists().where(
+            User.avatar_asset_id == UploadedImageAsset.id
+        )
         candidates = UploadedImageAsset.query.filter(
             UploadedImageAsset.status == "pending",
+            UploadedImageAsset.property_id.is_(None),
+            ~active_avatar_reference,
             db.or_(
                 UploadedImageAsset.cleanup_after <= now,
                 db.and_(
