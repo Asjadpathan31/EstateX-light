@@ -69,11 +69,23 @@ def update_profile():
         if value is not None:
             if not isinstance(value, str):
                 return jsonify({"message": "Avatar must be a secure HTTPS URL or null"}), 400
-            parsed = urlsplit(value.strip())
-            if (parsed.scheme != "https" or not parsed.hostname
-                    or parsed.username is not None or parsed.password is not None):
-                return jsonify({"message": "Avatar must be a secure HTTPS URL"}), 400
             value = value.strip()
+            try:
+                parsed = urlsplit(value)
+                hostname = parsed.hostname
+                parsed.port  # Accessing this validates port syntax and range.
+                valid_url = (
+                    len(value) <= 255
+                    and parsed.scheme == "https"
+                    and bool(hostname)
+                    and not any(char.isspace() for char in hostname)
+                    and parsed.username is None
+                    and parsed.password is None
+                )
+            except ValueError:
+                valid_url = False
+            if not valid_url:
+                return jsonify({"message": "Avatar must be a valid HTTPS URL up to 255 characters"}), 400
         if previous_avatar:
             previous_avatar.status = "pending"
             previous_avatar.cleanup_after = datetime.utcnow() + timedelta(hours=24)
