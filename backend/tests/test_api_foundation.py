@@ -959,3 +959,32 @@ def test_legacy_property_image_update_preserves_asset_url_without_asset_ids(clie
         assert retained.property_id == property_id
         assert retained.status == "attached"
         assert retained.cleanup_after is None
+
+def test_profile_fields_are_validated_before_database_update(client):
+    token = _create_user(client, "profile-validation@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    invalid_payloads = (
+        {"username": None},
+        {"username": "   "},
+        {"username": "x" * 101},
+        {"phone": 1234567890},
+        {"phone": "x" * 21},
+        {"bio": 123},
+        {"bio": "x" * 2001},
+    )
+    for payload in invalid_payloads:
+        response = client.put("/api/users/profile", headers=headers, json=payload)
+        assert response.status_code == 400
+
+    valid = client.put("/api/users/profile", headers=headers, json={
+        "username": "  Updated User  ",
+        "phone": None,
+        "bio": "  Updated bio  ",
+    })
+    assert valid.status_code == 200
+    user = valid.get_json()["user"]
+    assert user["username"] == "Updated User"
+    assert user["phone"] is None
+    assert user["bio"] == "Updated bio"
+
