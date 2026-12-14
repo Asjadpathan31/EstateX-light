@@ -69,7 +69,10 @@ def update_profile():
         if value is not None:
             if not isinstance(value, str):
                 return jsonify({"message": "Avatar must be a secure HTTPS URL or null"}), 400
-            value = value.strip()
+            # Reject surrounding or embedded whitespace instead of silently
+            # normalizing a potentially malformed URL into a different value.
+            if value != value.strip() or any(char.isspace() for char in value):
+                return jsonify({"message": "Avatar must be a valid HTTPS URL up to 255 characters"}), 400
             try:
                 parsed = urlsplit(value)
                 hostname = parsed.hostname
