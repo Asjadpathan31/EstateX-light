@@ -156,3 +156,79 @@ def test_uploaded_image_cleanup_deletes_only_expired_pending_assets(client, app,
         assert db.session.get(UploadedImageAsset, attached_id) is not None
         # An attached avatar is live user profile data and must never be swept.
         assert db.session.get(UploadedImageAsset, attached_avatar_id) is not None
+
+
+def test_image_cleanup_never_deletes_pending_assets_still_referenced_by_records(client, app, monkeypatch):
+    import cloudinary.uploader
+    from app.models import Property, UploadedImageAsset
+
+    signup = client.post("/api/auth/signup", json={
+        "username": "Referenced Cleanup Owner",
+        "email": "referenced-cleanup@example.com",
+        "password": "strongpass123",
+    })
+    owner_id = signup.get_json()["user"]["id"]
+    app.config.update({
+        "CLOUDINARY_CLOUD_NAME": "test-cloud",
+        "CLOUDINARY_API_KEY": "test-key",
+        "CLOUDINARY_API_SECRET": "test-secret",
+    })
+
+    old = datetime.utcnow() - timedelta(hours=25)
+    with app.app_context():
+        owner = User.query.filter_by(id=owner_id).one()
+        listing = Property(
+            title="Referenced image listing",
+            description="A listing retaining an image reference",
+            price=1000000,
+            location="Pune",
+            city="Pune",
+            property_type="apartment",
+            user_id=owner_id,
+        )
+        db.session.add(listing)
+        db.session.flush()
+
+        orphan = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/property-images/cleanup-orphan",
+            secure_url="https://res.cloudinary.com/test/cleanup-orphan.png",
+            status="pending",
+            created_at=old,
+        )
+        linked_property = UploadedImageAsset(
+            owner_id=owner_id,
+            property_id=listing.id,
+            public_id="estatex/property-images/cleanup-linked-property",
+            secure_url="https://res.cloudinary.com/test/cleanup-linked-property.png",
+            status="pending",
+            created_at=old,
+        )
+        linked_avatar = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/profile-images/cleanup-linked-avatar",
+            secure_url="https://res.cloudinary.com/test/cleanup-linked-avatar.png",
+            purpose="avatar",
+            status="pending",
+            created_at=old,
+        )
+        db.session.add_all([orphan, linked_property, linked_avatar])
+        db.session.flush()
+        owner.avatar_asset_id = linked_avatar.id
+        db.session.commit()
+        orphan_id, property_asset_id, avatar_asset_id = (
+            orphan.id, linked_property.id, linked_avatar.id
+        )
+
+    destroyed = []
+    monkeypatch.setattr(cloudinary.uploader, "destroy", lambda public_id, **kwargs: (
+        destroyed.append(public_id) or {"result": "ok"}
+    ))
+    result = app.test_cli_runner().invoke(args=["cleanup-uploaded-images"])
+    assert result.exit_code == 0, result.output
+    assert destroyed == ["estatex/property-images/cleanup-orphan"]
+
+    with app.app_context():
+        assert db.session.get(UploadedImageAsset, orphan_id) is None
+        assert db.session.get(UploadedImageAsset, property_asset_id) is not None
+        assert db.session.get(UploadedImageAsset, avatar_asset_id) is not None
