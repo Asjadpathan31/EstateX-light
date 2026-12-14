@@ -1037,3 +1037,46 @@ def test_archiving_property_preserves_existing_inquiry_history(client, app):
     })
     assert inbox.status_code == 200
     assert any(item["id"] == inquiry_id for item in inbox.get_json())
+
+
+def test_archived_listing_keeps_appointment_history_but_blocks_new_acceptance(client, app):
+    from datetime import datetime, timedelta, timezone
+    from app import db
+    from app.models import PropertyAppointment
+
+    seller_token = _create_user(client, "archive-appointment-seller@example.com")
+    buyer_token = _create_user(client, "archive-appointment-buyer@example.com")
+    listing_id = _create_property(client, seller_token).get_json()["property"]["id"]
+    scheduled_at = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+
+    requested = client.post("/api/appointments/", headers={
+        "Authorization": f"Bearer {buyer_token}",
+    }, json={"property_id": listing_id, "scheduled_at": scheduled_at})
+    assert requested.status_code == 201
+    appointment_id = requested.get_json()["appointment"]["id"]
+
+    archived = client.delete(f"/api/properties/delete/{listing_id}", headers={
+        "Authorization": f"Bearer {seller_token}",
+    })
+    assert archived.status_code == 200
+
+    seller_headers = {"Authorization": f"Bearer {seller_token}"}
+    buyer_headers = {"Authorization": f"Bearer {buyer_token}"}
+    seller_inbox = client.get("/api/appointments/inbox", headers=seller_headers)
+    assert seller_inbox.status_code == 200
+    assert any(item["id"] == appointment_id for item in seller_inbox.get_json())
+
+    cannot_accept = client.patch(f"/api/appointments/{appointment_id}", headers=seller_headers,
+                                 json={"action": "accept"})
+    assert cannot_accept.status_code == 409
+
+    cancelled = client.patch(f"/api/appointments/{appointment_id}", headers=buyer_headers,
+                             json={"action": "cancel"})
+    assert cancelled.status_code == 200
+    assert cancelled.get_json()["appointment"]["status"] == "cancelled"
+
+    with app.app_context():
+        retained = db.session.get(PropertyAppointment, appointment_id)
+        assert retained is not None
+        assert retained.property_id == listing_id
+        assert retained.status == "cancelled"
