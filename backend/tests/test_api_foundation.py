@@ -1124,3 +1124,23 @@ def test_archiving_property_preserves_report_history_in_admin_queue(client, app)
     assert matching[0]["property"]["id"] == listing_id
     assert matching[0]["property"]["is_available"] is False
     assert matching[0]["status"] == "open"
+
+    reviewed = client.patch(f"/api/admin/reports/{report_id}", headers={
+        "Authorization": f"Bearer {admin_token}",
+    }, json={"status": "reviewed"})
+    assert reviewed.status_code == 200
+    assert reviewed.get_json()["report"]["status"] == "reviewed"
+    assert reviewed.get_json()["report"]["property"]["is_available"] is False
+
+    audit = client.get("/api/admin/audit-logs", headers={
+        "Authorization": f"Bearer {admin_token}",
+    })
+    assert audit.status_code == 200
+    report_changes = [
+        item for item in audit.get_json()["logs"]
+        if item["action"] == "report_status_changed"
+        and item["entity_id"] == report_id
+    ]
+    assert len(report_changes) == 1
+    assert report_changes[0]["before"] == {"status": "open"}
+    assert report_changes[0]["after"] == {"status": "reviewed"}
