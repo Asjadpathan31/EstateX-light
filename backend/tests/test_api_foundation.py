@@ -411,6 +411,10 @@ def test_profile_avatar_requires_safe_https_url(client):
         "javascript:alert(1)",
         "https:///missing-host.jpg",
         "https://user:pass@images.example.com/avatar.jpg",
+        "https://images.example.com:invalid/avatar.jpg",
+        "https://exa mple.com/avatar.jpg",
+        " https://images.example.com/avatar.jpg",
+        "https://images.example.com/" + ("x" * 240),
     ):
         response = client.put("/api/users/profile", headers=headers,
                               json={"avatar": invalid_avatar})
