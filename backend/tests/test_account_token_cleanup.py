@@ -61,6 +61,12 @@ def test_cleanup_command_removes_expired_and_old_used_tokens(cleanup_client):
                 jti="recent-revoked-jwt", token_type="access", user_id=user.id,
                 revoked_at=now - timedelta(days=2),
             ),
+            # A refresh-token revocation must survive until the configured
+            # 30-day lifetime plus the one-day safety margin has elapsed.
+            RevokedToken(
+                jti="still-valid-refresh-revocation", token_type="refresh", user_id=user.id,
+                revoked_at=now - timedelta(days=30),
+            ),
         ])
         db.session.commit()
 
@@ -72,7 +78,7 @@ def test_cleanup_command_removes_expired_and_old_used_tokens(cleanup_client):
         remaining = {row.token_hash for row in AccountActionToken.query.all()}
         assert remaining == {"c" * 64, "d" * 64}
         remaining_jtis = {row.jti for row in RevokedToken.query.all()}
-        assert remaining_jtis == {"recent-revoked-jwt"}
+        assert remaining_jtis == {"recent-revoked-jwt", "still-valid-refresh-revocation"}
 
     # The maintenance command is safe to schedule repeatedly: a second run
     # should be a no-op and must leave still-valid tokens untouched.
@@ -84,7 +90,7 @@ def test_cleanup_command_removes_expired_and_old_used_tokens(cleanup_client):
         remaining_after_rerun = {row.token_hash for row in AccountActionToken.query.all()}
         assert remaining_after_rerun == {"c" * 64, "d" * 64}
         remaining_jtis_after_rerun = {row.jti for row in RevokedToken.query.all()}
-        assert remaining_jtis_after_rerun == {"recent-revoked-jwt"}
+        assert remaining_jtis_after_rerun == {"recent-revoked-jwt", "still-valid-refresh-revocation"}
 
 
 
