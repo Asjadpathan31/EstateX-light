@@ -992,3 +992,48 @@ def test_profile_fields_are_validated_before_database_update(client):
     assert user["phone"] is None
     assert user["bio"] == "Updated bio"
 
+
+
+def test_archiving_property_preserves_existing_inquiry_history(client, app):
+    from app import db
+    from app.models import Inquiry, Property
+
+    seller_token = _create_user(client, "archive-history-seller@example.com")
+    buyer_token = _create_user(client, "archive-history-buyer@example.com")
+    created = _create_property(client, seller_token)
+    property_id = created.get_json()["property"]["id"]
+
+    inquiry = client.post("/api/inquiries/", headers={
+        "Authorization": f"Bearer {buyer_token}",
+    }, json={
+        "property_id": property_id,
+        "message": "Please share details about this property.",
+    })
+    assert inquiry.status_code == 201
+    inquiry_id = inquiry.get_json()["inquiry"]["id"]
+
+    archived = client.delete(
+        f"/api/properties/delete/{property_id}",
+        headers={"Authorization": f"Bearer {seller_token}"},
+    )
+    assert archived.status_code == 200
+    assert archived.get_json()["archived"] is True
+
+    with app.app_context():
+        listing = db.session.get(Property, property_id)
+        retained_inquiry = db.session.get(Inquiry, inquiry_id)
+        assert listing is not None
+        assert listing.is_available is False
+        assert retained_inquiry is not None
+        assert retained_inquiry.property_id == property_id
+        assert retained_inquiry.buyer_id != retained_inquiry.seller_id
+
+    # Archiving hides the listing publicly but must not erase the seller's
+    # historical conversation.
+    public_listing = client.get(f"/api/properties/{property_id}")
+    assert public_listing.status_code == 404
+    inbox = client.get("/api/inquiries/inbox", headers={
+        "Authorization": f"Bearer {seller_token}",
+    })
+    assert inbox.status_code == 200
+    assert any(item["id"] == inquiry_id for item in inbox.get_json())
