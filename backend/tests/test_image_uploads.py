@@ -135,7 +135,7 @@ def test_invalid_cloudinary_response_cleans_up_uploaded_object(client, app, monk
     response = client.post(
         "/api/uploads/image",
         headers={"Authorization": f"Bearer {token}"},
-        data={"image": (io.BytesIO(b"\\x89PNG\\r\\n\\x1a\\nvalid-ish-png"), "home.png", "image/png")},
+        data={"image": (io.BytesIO(bytes([137]) + b"PNG\r\n" + bytes([26]) + b"\nvalid-ish-png"), "home.png", "image/png")},
         content_type="multipart/form-data",
     )
 
