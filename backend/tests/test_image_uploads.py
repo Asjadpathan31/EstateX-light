@@ -144,6 +144,29 @@ def test_invalid_cloudinary_response_cleans_up_uploaded_object(client, app, monk
     assert destroyed == [(public_id, {"resource_type": "image", "invalidate": True})]
 
 
+def test_non_object_cloudinary_response_returns_bad_gateway(client, app, monkeypatch):
+    import cloudinary.uploader
+
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Malformed Provider Tester",
+        "email": "upload-malformed-provider@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    monkeypatch.setattr(cloudinary.uploader, "upload", lambda stream, **kwargs: None)
+
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(bytes([137]) + b"PNG\\r\\n" + bytes([26]) + b"\\nvalid-ish-png"), "home.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 502
+    assert response.get_json()["message"] == "Image provider returned an invalid response"
+
+
 def test_image_upload_rejects_files_over_five_mb(client, app):
     _cloudinary_config(app)
     signup = client.post("/api/auth/signup", json={
