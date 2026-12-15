@@ -81,7 +81,7 @@ export default function Login() {
           <style>{`.mobile-logo{display:inline-flex!important}@media(min-width:901px){.mobile-logo{display:none!important}}`}</style>
 
           <h1 className="font-display" style={{ fontSize:'2.2rem',fontWeight:800,color:'#0a1628',marginBottom:6 }}>Welcome back</h1>
-          <p style={{ fontSize:'0.9rem',color:'#8694aa',marginBottom:16 }}>Sign in to your EstateX account</p>
+          <p style={{ fontSize:'0.9rem',color:'#8694aa',marginBottom:16 }}>Sign in to your AIZAD account</p>
           {location.state?.notice && <p role="status" style={{ padding:12, borderRadius:10, background:'#fff7e6', color:'#805b16', fontSize:'.82rem', lineHeight:1.6, marginBottom:18 }}>{location.state.notice}</p>}
 
           <form onSubmit={submit} style={{ display:'flex',flexDirection:'column',gap:16 }}>
