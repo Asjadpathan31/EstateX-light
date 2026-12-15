@@ -109,6 +109,41 @@ def test_image_upload_returns_only_validated_cloudinary_metadata(client, app, mo
     assert captured["options"]["allowed_formats"] == ["jpg", "jpeg", "png", "webp"]
 
 
+def test_invalid_cloudinary_response_cleans_up_uploaded_object(client, app, monkeypatch):
+    import cloudinary.uploader
+
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Upload Invalid Provider Tester",
+        "email": "upload-invalid-provider@example.com",
+        "password": "strongpass123",
+    })
+    token = signup.get_json()["access_token"]
+    public_id = "estatex/property-images/invalid-response"
+    destroyed = []
+
+    monkeypatch.setattr(cloudinary.uploader, "upload", lambda stream, **kwargs: {
+        "secure_url": "http://insecure.example.com/image.png",
+        "public_id": public_id,
+    })
+    monkeypatch.setattr(
+        cloudinary.uploader,
+        "destroy",
+        lambda value, **kwargs: destroyed.append((value, kwargs)) or {"result": "ok"},
+    )
+
+    response = client.post(
+        "/api/uploads/image",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"image": (io.BytesIO(b"\\x89PNG\\r\\n\\x1a\\nvalid-ish-png"), "home.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 502
+    assert response.get_json()["message"] == "Image provider returned an invalid response"
+    assert destroyed == [(public_id, {"resource_type": "image", "invalidate": True})]
+
+
 def test_image_upload_rejects_files_over_five_mb(client, app):
     _cloudinary_config(app)
     signup = client.post("/api/auth/signup", json={
