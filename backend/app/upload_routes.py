@@ -78,6 +78,10 @@ def upload_image():
         current_app.logger.exception("Cloudinary image upload failed")
         return jsonify({"message": "Image upload failed. Please try again."}), 502
 
+    if not isinstance(result, dict):
+        current_app.logger.error("Cloudinary returned a non-object image result")
+        return jsonify({"message": "Image provider returned an invalid response"}), 502
+
     secure_url = result.get("secure_url")
     public_id = result.get("public_id")
     if (
