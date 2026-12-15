@@ -1,6 +1,6 @@
-# EstateX — Real Estate Platform
+# AIZAD — Real Estate Platform
 
-EstateX is a React + Flask real-estate application with property discovery, listings, saved properties, reviews, buyer/seller inquiries, appointments, moderation, and account security workflows.
+AIZAD is a React + Flask real-estate application with property discovery, listings, saved properties, reviews, buyer/seller inquiries, appointments, moderation, and account security workflows.
 
 ## Local development
 
@@ -9,7 +9,7 @@ EstateX is a React + Flask real-estate application with property discovery, list
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 python seed.py
