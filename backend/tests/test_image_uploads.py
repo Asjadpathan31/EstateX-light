@@ -159,7 +159,7 @@ def test_non_object_cloudinary_response_returns_bad_gateway(client, app, monkeyp
     response = client.post(
         "/api/uploads/image",
         headers={"Authorization": f"Bearer {token}"},
-        data={"image": (io.BytesIO(bytes([137]) + b"PNG\\r\\n" + bytes([26]) + b"\\nvalid-ish-png"), "home.png", "image/png")},
+        data={"image": (io.BytesIO(bytes([137]) + b"PNG\r\n" + bytes([26]) + b"\nvalid-ish-png"), "home.png", "image/png")},
         content_type="multipart/form-data",
     )
 
