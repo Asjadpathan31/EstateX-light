@@ -80,7 +80,26 @@ def upload_image():
 
     secure_url = result.get("secure_url")
     public_id = result.get("public_id")
-    if not isinstance(secure_url, str) or not secure_url.startswith("https://") or not isinstance(public_id, str):
+    if (
+        not isinstance(secure_url, str)
+        or not secure_url.startswith("https://")
+        or not isinstance(public_id, str)
+        or not public_id.strip()
+    ):
+        # The provider may have stored the object even when its response is
+        # incomplete or malformed. Remove it when a usable public ID exists so
+        # failed registrations do not leave untracked billable media behind.
+        if isinstance(public_id, str) and public_id.strip():
+            try:
+                cloudinary.uploader.destroy(
+                    public_id,
+                    resource_type="image",
+                    invalidate=True,
+                )
+            except Exception:
+                current_app.logger.exception(
+                    "Could not clean up Cloudinary asset after an invalid provider response"
+                )
         current_app.logger.error("Cloudinary returned an invalid image result")
         return jsonify({"message": "Image provider returned an invalid response"}), 502
 
