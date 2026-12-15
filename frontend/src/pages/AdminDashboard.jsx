@@ -77,7 +77,7 @@ export default function AdminDashboard() {
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16, marginBottom: 26 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#b78b27', fontWeight: 700, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase' }}>
-              <ShieldCheck size={17} /> EstateX control center
+              <ShieldCheck size={17} /> AIZAD control center
             </div>
             <h1 style={{ color: '#0a1628', fontSize: 'clamp(1.8rem,4vw,2.5rem)', margin: '8px 0 4px' }}>Admin moderation</h1>
             <p style={{ color: '#64748b', margin: 0 }}>Review user reports and take action on property listings.</p>
