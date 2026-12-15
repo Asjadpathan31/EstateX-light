@@ -32,28 +32,22 @@ export default function Navbar() {
     <>
       <motion.nav initial={{ y:-70,opacity:0 }} animate={{ y:0,opacity:1 }} transition={{ duration:0.6, ease:[0.22,1,0.36,1] }} style={navStyle}>
         <div style={{ maxWidth:1320, margin:'0 auto', padding:'0 24px', height:70, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-
-          {/* Logo */}
           <Link to="/" style={{ textDecoration:'none', display:'flex', alignItems:'center', gap:10 }}>
             <motion.div whileHover={{ scale:1.04 }} style={{ display:'flex', alignItems:'center', gap:10 }}>
               <div style={{ width:38, height:38, borderRadius:11, background:'linear-gradient(135deg,#162d55,#0a1628)', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 4px 12px rgba(10,22,40,0.2)' }}>
                 <Building2 size={19} color="#d4a843" strokeWidth={2} />
               </div>
               <span className="font-display" style={{ fontSize:'1.4rem', fontWeight:700, color:'#0a1628', letterSpacing:'-0.02em' }}>
-                Estate<span style={{ color:'#d4a843' }}>X</span>
+                AIZAD
               </span>
             </motion.div>
           </Link>
-
-          {/* Desktop Links */}
           <div className="hide-mobile" style={{ display:'flex', alignItems:'center', gap:32 }}>
             {[['/', 'Home'], ['/properties', 'Properties']].map(([to, label]) => (
               <NavLink key={to} to={to} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>{label}</NavLink>
             ))}
             {user && <NavLink to="/add-property" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>List Property</NavLink>}
           </div>
-
-          {/* Auth */}
           <div className="hide-mobile" style={{ display:'flex', alignItems:'center', gap:10 }}>
             {user ? (
               <div style={{ position:'relative' }}>
@@ -65,7 +59,6 @@ export default function Navbar() {
                   <span style={{ fontSize:'0.875rem', fontWeight:600, color:'#0a1628' }}>{user.username?.split(' ')[0]}</span>
                   <ChevronDown size={13} style={{ color:'#8694aa' }} />
                 </motion.button>
-
                 <AnimatePresence>
                   {userMenu && (
                     <motion.div initial={{ opacity:0,y:10,scale:0.96 }} animate={{ opacity:1,y:0,scale:1 }} exit={{ opacity:0,y:10,scale:0.96 }} transition={{ duration:0.15 }}
@@ -99,16 +92,12 @@ export default function Navbar() {
               </>
             )}
           </div>
-
-          {/* Mobile toggle */}
           <button onClick={() => setMobileOpen(v => !v)} className="show-mobile"
             style={{ background:'#f1f3f7', border:'1px solid #e4e8f0', borderRadius:10, padding:9, cursor:'pointer', color:'#0a1628' }}>
             {mobileOpen ? <X size={20}/> : <Menu size={20}/>}
           </button>
         </div>
       </motion.nav>
-
-      {/* Mobile menu */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div initial={{ opacity:0,x:'100%' }} animate={{ opacity:1,x:0 }} exit={{ opacity:0,x:'100%' }}
@@ -138,7 +127,6 @@ export default function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
-
       {userMenu && <div style={{ position:'fixed', inset:0, zIndex:490 }} onClick={() => setUserMenu(false)} />}
     </>
   )
