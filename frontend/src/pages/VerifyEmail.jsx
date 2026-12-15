@@ -49,7 +49,7 @@ export default function VerifyEmail() {
         <div style={{ width:52, height:52, borderRadius:16, background:'#fff7e6', display:'grid', placeItems:'center', marginBottom:22 }}><MailCheck color="#c3912f" size={25}/></div>
         <h1 className="font-display" style={{ color:'#0a1628', fontSize:'1.8rem', marginBottom:10 }}>Email verification</h1>
         {status === 'loading' && <p style={{ color:'#8694aa' }}>Checking your secure verification link…</p>}
-        {status === 'success' && <div role="status" style={{ color:'#166534', lineHeight:1.7 }}><CheckCircle2 size={22}/> Your email is verified. You can now sign in to EstateX.</div>}
+        {status === 'success' && <div role="status" style={{ color:'#166534', lineHeight:1.7 }}><CheckCircle2 size={22}/> Your email is verified. You can now sign in to AIZAD.</div>}
         {status !== 'loading' && status !== 'success' && (
           <>
             <p style={{ color:'#8694aa', lineHeight:1.7, marginBottom:20 }}>{token ? String(status) : 'Enter the email address you used to create your account and we can send another verification link.'}</p>
