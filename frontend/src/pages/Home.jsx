@@ -195,8 +195,8 @@ export default function Home() {
       <section style={{ padding:'88px 24px',background:'#f7f8fc' }}>
         <div style={{ maxWidth:1320,margin:'0 auto' }}>
           <div style={{ textAlign:'center',marginBottom:52 }}>
-            <span className="eyebrow" style={{ marginBottom:12,justifyContent:'center',display:'inline-flex' }}>Why EstateX</span>
-            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>The EstateX Advantage</h2>
+            <span className="eyebrow" style={{ marginBottom:12,justifyContent:'center',display:'inline-flex' }}>Why AIZAD</span>
+            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>The AIZAD Advantage</h2>
           </div>
           <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:20 }}>
             {FEATS.map((f,i) => (
@@ -225,7 +225,7 @@ export default function Home() {
                 Ready to List<br/>Your Property?
               </h2>
               <p style={{ fontSize:'1rem',color:'rgba(255,255,255,0.6)',marginBottom:32,lineHeight:1.7,maxWidth:380 }}>
-                Create a listing, add your property details, and let interested buyers discover it on EstateX.
+                Create a listing, add your property details, and let interested buyers discover it on AIZAD.
               </p>
               <div style={{ display:'flex',flexWrap:'wrap',gap:12 }}>
                 <Link to="/add-property" style={{ textDecoration:'none' }}>
