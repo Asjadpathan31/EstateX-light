@@ -1,4 +1,4 @@
-# EstateX production setup and database migrations
+# AIZAD production setup and database migrations
 
 ## Required environment variables
 
