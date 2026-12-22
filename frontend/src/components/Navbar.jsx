@@ -7,9 +7,9 @@ import { Building2, Menu, X, ChevronDown, LayoutDashboard, LogOut, PlusCircle, S
 export default function Navbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [scrolled, setScrolled]     = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [userMenu, setUserMenu]     = useState(false)
+  const [userMenu, setUserMenu] = useState(false)
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 20)
@@ -18,7 +18,6 @@ export default function Navbar() {
   }, [])
 
   const doLogout = () => { logout(); setUserMenu(false); navigate('/') }
-
   const navStyle = {
     position:'fixed', top:0, left:0, right:0, zIndex:500,
     background: scrolled ? 'rgba(255,255,255,0.97)' : 'rgba(255,255,255,0.95)',
@@ -37,13 +36,11 @@ export default function Navbar() {
               <div style={{ width:38, height:38, borderRadius:11, background:'linear-gradient(135deg,#162d55,#0a1628)', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 4px 12px rgba(10,22,40,0.2)' }}>
                 <Building2 size={19} color="#d4a843" strokeWidth={2} />
               </div>
-              <span className="font-display" style={{ fontSize:'1.4rem', fontWeight:700, color:'#0a1628', letterSpacing:'-0.02em' }}>
-                AIZAD
-              </span>
+              <span className="font-display" style={{ fontSize:'1.4rem', fontWeight:700, color:'#0a1628', letterSpacing:'-0.02em' }}>AIZAD</span>
             </motion.div>
           </Link>
           <div className="hide-mobile" style={{ display:'flex', alignItems:'center', gap:32 }}>
-            {[['/', 'Home'], ['/properties', 'Properties'], ['/projects', 'New Projects']].map(([to, label]) => (
+            {[['/', 'Home'], ['/properties', 'Properties'], ['/projects', 'New Projects'], ['/partner-with-us', 'Partner with us']].map(([to, label]) => (
               <NavLink key={to} to={to} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>{label}</NavLink>
             ))}
             {user && <NavLink to="/add-property" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>List Property</NavLink>}
@@ -53,21 +50,19 @@ export default function Navbar() {
               <div style={{ position:'relative' }}>
                 <motion.button whileHover={{ scale:1.02 }} onClick={() => setUserMenu(v => !v)}
                   style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 14px', borderRadius:12, background:'#f1f3f7', border:'1px solid #e4e8f0', cursor:'pointer', color:'#0a1628' }}>
-                  <div style={{ width:28, height:28, borderRadius:8, background:'linear-gradient(135deg,#162d55,#0a1628)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontSize:'0.78rem', color:'#d4a843' }}>
-                    {user.username?.[0]?.toUpperCase()}
-                  </div>
+                  <div style={{ width:28, height:28, borderRadius:8, background:'linear-gradient(135deg,#162d55,#0a1628)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontSize:'0.78rem', color:'#d4a843' }}>{user.username?.[0]?.toUpperCase()}</div>
                   <span style={{ fontSize:'0.875rem', fontWeight:600, color:'#0a1628' }}>{user.username?.split(' ')[0]}</span>
                   <ChevronDown size={13} style={{ color:'#8694aa' }} />
                 </motion.button>
                 <AnimatePresence>
                   {userMenu && (
                     <motion.div initial={{ opacity:0,y:10,scale:0.96 }} animate={{ opacity:1,y:0,scale:1 }} exit={{ opacity:0,y:10,scale:0.96 }} transition={{ duration:0.15 }}
-                      style={{ position:'absolute', right:0, top:'calc(100% + 8px)', width:220, borderRadius:16, overflow:'hidden', background:'#fff', border:'1px solid #e4e8f0', boxShadow:'0 20px 60px rgba(10,22,40,0.14)', zIndex:600 }}>
+                      style={{ position:'absolute', right:0, top:'calc(100% + 8px)', width:240, borderRadius:16, overflow:'hidden', background:'#fff', border:'1px solid #e4e8f0', boxShadow:'0 20px 60px rgba(10,22,40,0.14)', zIndex:600 }}>
                       <div style={{ padding:'14px 16px', borderBottom:'1px solid #f1f3f7' }}>
                         <p style={{ fontSize:'0.875rem', fontWeight:700, color:'#0a1628' }}>{user.username}</p>
                         <p style={{ fontSize:'0.75rem', color:'#8694aa', marginTop:2 }}>{user.email}</p>
                       </div>
-                      {[{ Icon:LayoutDashboard, label:'Dashboard', to:'/dashboard' }, ...(user.role === 'admin' ? [{ Icon:ShieldCheck, label:'Admin Moderation', to:'/admin' }] : []), { Icon:PlusCircle, label:'List Property', to:'/add-property' }].map(item => (
+                      {[{ Icon:LayoutDashboard, label:'Dashboard', to:'/dashboard' }, ...(user.role === 'admin' ? [{ Icon:ShieldCheck, label:'Admin Moderation', to:'/admin' }, { Icon:Building2, label:'Partner Submissions', to:'/admin/partner-submissions' }] : []), { Icon:PlusCircle, label:'List Property', to:'/add-property' }].map(item => (
                         <Link key={item.to} to={item.to} onClick={() => setUserMenu(false)}
                           style={{ display:'flex', alignItems:'center', gap:10, padding:'11px 16px', textDecoration:'none', color:'#4a5568', fontSize:'0.875rem' }}
                           onMouseEnter={e => e.currentTarget.style.background='#f7f8fc'}
@@ -75,10 +70,7 @@ export default function Navbar() {
                           <item.Icon size={15} /> {item.label}
                         </Link>
                       ))}
-                      <button onClick={doLogout}
-                        style={{ display:'flex', alignItems:'center', gap:10, padding:'11px 16px', width:'100%', background:'none', border:'none', cursor:'pointer', color:'#dc2626', fontSize:'0.875rem' }}
-                        onMouseEnter={e => e.currentTarget.style.background='#fef2f2'}
-                        onMouseLeave={e => e.currentTarget.style.background='none'}>
+                      <button onClick={doLogout} style={{ display:'flex', alignItems:'center', gap:10, padding:'11px 16px', width:'100%', background:'none', border:'none', cursor:'pointer', color:'#dc2626', fontSize:'0.875rem' }}>
                         <LogOut size={15} /> Sign Out
                       </button>
                     </motion.div>
@@ -92,18 +84,16 @@ export default function Navbar() {
               </>
             )}
           </div>
-          <button onClick={() => setMobileOpen(v => !v)} className="show-mobile"
-            style={{ background:'#f1f3f7', border:'1px solid #e4e8f0', borderRadius:10, padding:9, cursor:'pointer', color:'#0a1628' }}>
+          <button onClick={() => setMobileOpen(v => !v)} className="show-mobile" style={{ background:'#f1f3f7', border:'1px solid #e4e8f0', borderRadius:10, padding:9, cursor:'pointer', color:'#0a1628' }}>
             {mobileOpen ? <X size={20}/> : <Menu size={20}/>}
           </button>
         </div>
       </motion.nav>
       <AnimatePresence>
         {mobileOpen && (
-          <motion.div initial={{ opacity:0,x:'100%' }} animate={{ opacity:1,x:0 }} exit={{ opacity:0,x:'100%' }}
-            transition={{ type:'spring', damping:28, stiffness:280 }}
+          <motion.div initial={{ opacity:0,x:'100%' }} animate={{ opacity:1,x:0 }} exit={{ opacity:0,x:'100%' }} transition={{ type:'spring', damping:28, stiffness:280 }}
             style={{ position:'fixed', inset:0, zIndex:490, background:'#fff', paddingTop:86, padding:'86px 24px 40px', display:'flex', flexDirection:'column', gap:6 }}>
-            {[['/', 'Home'], ['/properties','Properties'], ['/projects','New Projects'], ...(user ? [['/add-property','List Property'],['/dashboard','Dashboard'], ...(user.role === 'admin' ? [['/admin','Admin Moderation']] : [])] : [])].map(([to,label],i) => (
+            {[['/', 'Home'], ['/properties','Properties'], ['/projects','New Projects'], ['/partner-with-us','Partner with us'], ...(user ? [['/add-property','List Property'],['/dashboard','Dashboard'], ...(user.role === 'admin' ? [['/admin','Admin Moderation'],['/admin/partner-submissions','Partner Submissions']] : [])] : [])].map(([to,label],i) => (
               <motion.div key={to} initial={{ opacity:0,x:30 }} animate={{ opacity:1,x:0 }} transition={{ delay:i*0.06 }}>
                 <NavLink to={to} onClick={() => setMobileOpen(false)}
                   style={({ isActive }) => ({ display:'block', padding:'14px 18px', borderRadius:14, textDecoration:'none', fontSize:'1.05rem', fontWeight:600, color:isActive?'#0a1628':'#4a5568', background:isActive?'#f1f3f7':'transparent' })}>
@@ -113,10 +103,7 @@ export default function Navbar() {
             ))}
             <div style={{ marginTop:'auto', display:'flex', flexDirection:'column', gap:10 }}>
               {user ? (
-                <button onClick={() => { doLogout(); setMobileOpen(false) }}
-                  style={{ background:'#fef2f2', border:'1px solid #fecaca', borderRadius:14, padding:14, cursor:'pointer', color:'#dc2626', fontSize:'0.95rem', fontWeight:600 }}>
-                  Sign Out
-                </button>
+                <button onClick={() => { doLogout(); setMobileOpen(false) }} style={{ background:'#fef2f2', border:'1px solid #fecaca', borderRadius:14, padding:14, cursor:'pointer', color:'#dc2626', fontSize:'0.95rem', fontWeight:600 }}>Sign Out</button>
               ) : (
                 <>
                   <Link to="/login" onClick={() => setMobileOpen(false)}><button className="btn btn-outline" style={{ width:'100%', padding:14, borderRadius:14 }}>Sign In</button></Link>
