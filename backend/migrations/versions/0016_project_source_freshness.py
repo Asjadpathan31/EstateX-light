@@ -9,12 +9,22 @@ depends_on = None
 
 
 def upgrade():
-    op.alter_column(
-        "development_projects",
-        "source_checked_at",
-        existing_type=sa.DateTime(),
-        nullable=True,
-    )
+    bind = op.get_bind()
+    if bind.dialect.name == "sqlite":
+        # SQLite needs a table rebuild to change a column's nullability.
+        with op.batch_alter_table("development_projects") as batch_op:
+            batch_op.alter_column(
+                "source_checked_at",
+                existing_type=sa.DateTime(),
+                nullable=True,
+            )
+    else:
+        op.alter_column(
+            "development_projects",
+            "source_checked_at",
+            existing_type=sa.DateTime(),
+            nullable=True,
+        )
 
 
 def downgrade():
@@ -22,9 +32,18 @@ def downgrade():
         "UPDATE development_projects SET source_checked_at = CURRENT_TIMESTAMP "
         "WHERE source_checked_at IS NULL"
     )
-    op.alter_column(
-        "development_projects",
-        "source_checked_at",
-        existing_type=sa.DateTime(),
-        nullable=False,
-    )
+    bind = op.get_bind()
+    if bind.dialect.name == "sqlite":
+        with op.batch_alter_table("development_projects") as batch_op:
+            batch_op.alter_column(
+                "source_checked_at",
+                existing_type=sa.DateTime(),
+                nullable=False,
+            )
+    else:
+        op.alter_column(
+            "development_projects",
+            "source_checked_at",
+            existing_type=sa.DateTime(),
+            nullable=False,
+        )
