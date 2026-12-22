@@ -1,9 +1,12 @@
 import json
+import os
+import tempfile
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
 from .project_data_models import ProjectDataSource
+from .project_data_ingestion import ingest_projects_csv
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -208,6 +211,71 @@ def review_project_source_terms(source_id):
     ))
     db.session.commit()
     return jsonify({"message": "Source terms review state updated", "source": source.to_dict()})
+
+
+@admin_bp.route("/project-sources/<int:source_id>/ingest-csv", methods=["POST"])
+@jwt_required()
+@limiter.limit("10 per hour")
+def upload_project_source_csv(source_id):
+    admin = _require_admin()
+    if not admin:
+        return jsonify({"message": "Admin access required"}), 403
+
+    source = db.get_or_404(ProjectDataSource, source_id)
+    if not source.enabled or not source.terms_reviewed or source.approval_status != "approved":
+        return jsonify({"message": "Source must have reviewed terms and admin approval before ingestion"}), 409
+
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return jsonify({"message": "Choose a CSV file"}), 400
+    filename = os.path.basename(uploaded.filename.replace("\\", "/"))
+    if not filename.lower().endswith(".csv"):
+        return jsonify({"message": "Only .csv files are accepted"}), 400
+
+    raw = uploaded.stream.read(2 * 1024 * 1024 + 1)
+    if not raw or len(raw) > 2 * 1024 * 1024:
+        return jsonify({"message": "CSV must be between 1 byte and 2 MB"}), 400
+    try:
+        decoded = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return jsonify({"message": "CSV must use UTF-8 encoding"}), 400
+    if "\\x00" in decoded:
+        return jsonify({"message": "CSV contains invalid binary data"}), 400
+
+    dry_run_value = request.form.get("dry_run", "true").strip().lower()
+    if dry_run_value not in {"true", "false"}:
+        return jsonify({"message": "dry_run must be true or false"}), 400
+    dry_run = dry_run_value == "true"
+
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="wb", suffix=".csv", prefix="aizad-import-", delete=False) as handle:
+            handle.write(raw)
+            temp_path = handle.name
+        result = ingest_projects_csv(temp_path, source.code, dry_run=dry_run)
+    except (ValueError, OSError) as exc:
+        return jsonify({"message": str(exc)[:500]}), 400
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.unlink(temp_path)
+
+    db.session.add(ModerationAuditLog(
+        actor_id=admin.id,
+        action="project_csv_dry_run" if dry_run else "project_csv_ingested",
+        entity_type="project_data_source",
+        entity_id=source.id,
+        before_data=None,
+        after_data=json.dumps({
+            "file_name": filename,
+            "status": result.get("status"),
+            "rows_seen": result.get("rows_seen", 0),
+            "errors": len(result.get("errors", [])),
+            "dry_run": dry_run,
+        }),
+    ))
+    db.session.commit()
+    return jsonify({"message": "CSV validation preview complete" if dry_run else "CSV ingestion complete",
+                    "result": result}), 200
 
 
 @admin_bp.route("/project-sources/<int:source_id>/approval", methods=["PATCH"])
