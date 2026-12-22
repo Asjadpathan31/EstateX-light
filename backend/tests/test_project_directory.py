@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app import db
 from app.project_data_ingestion import ingest_projects_csv
@@ -70,3 +70,53 @@ def test_csv_ingestion_is_repeatable_and_dry_run_rolls_back(tmp_path, app):
         assert second["offers_updated"] == 1
         assert DevelopmentProject.query.count() == 1
         assert ProjectOffer.query.count() == 1
+
+
+def test_stale_availability_is_exposed_as_unknown(client, app):
+    with app.app_context():
+        source = _source()
+        project = DevelopmentProject(
+            source_id=source.id, external_id="PUNE-STALE", name="Older Project",
+            locality="Baner", city="Pune", region="Pune Metro",
+            source_url="https://example.test/projects/stale",
+            source_checked_at=datetime.utcnow(),
+        )
+        db.session.add(project)
+        db.session.flush()
+        db.session.add(ProjectOffer(
+            project_id=project.id, source_id=source.id, offer_type="sale",
+            configuration="2 BHK", availability_status="available",
+            availability_checked_at=datetime.utcnow() - timedelta(days=8),
+            source_url="https://example.test/projects/stale",
+        ))
+        db.session.commit()
+
+    response = client.get("/api/projects/?locality=Baner")
+    offer = response.get_json()["projects"][0]["offers"][0]
+    assert offer["availability_status"] == "unknown"
+    assert offer["reported_availability_status"] == "available"
+    assert offer["availability_is_stale"] is True
+    assert client.get("/api/projects/stats").get_json()["availability_confirmed"] == 0
+
+
+def test_invalid_possession_date_does_not_partially_update_project(tmp_path, app):
+    csv_path = tmp_path / "invalid-date.csv"
+    csv_path.write_text(
+        "external_id,name,locality,source_url,project_status,possession_date\\n"
+        "PUNE-EXISTING,Changed Name,Kharadi,https://example.test/p/old,ready,not-a-date\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        source = _source()
+        project = DevelopmentProject(
+            source_id=source.id, external_id="PUNE-EXISTING", name="Original Name",
+            locality="Kharadi", city="Pune", region="Pune Metro",
+            source_url="https://example.test/p/old",
+            source_checked_at=datetime.utcnow(),
+        )
+        db.session.add(project)
+        db.session.commit()
+
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["status"] == "completed_with_errors"
+        assert DevelopmentProject.query.filter_by(external_id="PUNE-EXISTING").one().name == "Original Name"
