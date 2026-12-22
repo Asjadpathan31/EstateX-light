@@ -1,0 +1,118 @@
+"""Sourced project directory, distinct from user-created property listings."""
+from datetime import datetime
+from . import db
+
+
+class ProjectDataSource(db.Model):
+    __tablename__ = "project_data_sources"
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(80), nullable=False, unique=True)
+    name = db.Column(db.String(160), nullable=False)
+    source_type = db.Column(db.String(30), nullable=False)
+    base_url = db.Column(db.String(2048))
+    terms_reviewed = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    enabled = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DevelopmentProject(db.Model):
+    __tablename__ = "development_projects"
+    __table_args__ = (
+        db.UniqueConstraint("source_id", "external_id", name="uq_development_project_source_external"),
+        db.Index("ix_development_projects_locality_status", "locality", "project_status"),
+        db.Index("ix_development_projects_rera", "rera_number"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    source_id = db.Column(db.Integer, db.ForeignKey("project_data_sources.id", ondelete="RESTRICT"), nullable=False)
+    external_id = db.Column(db.String(160), nullable=False)
+    name = db.Column(db.String(220), nullable=False)
+    developer_name = db.Column(db.String(220))
+    rera_number = db.Column(db.String(100))
+    rera_status = db.Column(db.String(30), nullable=False, default="unknown", server_default="unknown")
+    project_status = db.Column(db.String(30), nullable=False, default="unknown", server_default="unknown")
+    locality = db.Column(db.String(160), nullable=False)
+    city = db.Column(db.String(100), nullable=False, default="Pune", server_default="Pune")
+    region = db.Column(db.String(80), nullable=False, default="Pune Metro", server_default="Pune Metro")
+    address = db.Column(db.String(500))
+    property_types = db.Column(db.String(300))
+    possession_date = db.Column(db.Date)
+    description = db.Column(db.Text)
+    source_url = db.Column(db.String(2048), nullable=False)
+    source_checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    active = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    source = db.relationship("ProjectDataSource")
+    offers = db.relationship("ProjectOffer", back_populates="project", cascade="all, delete-orphan", lazy=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id, "name": self.name, "developer_name": self.developer_name,
+            "rera_number": self.rera_number, "rera_status": self.rera_status,
+            "project_status": self.project_status, "locality": self.locality,
+            "city": self.city, "region": self.region, "address": self.address,
+            "property_types": self.property_types,
+            "possession_date": self.possession_date.isoformat() if self.possession_date else None,
+            "description": self.description, "source_url": self.source_url,
+            "source_name": self.source.name if self.source else None,
+            "source_checked_at": self.source_checked_at.isoformat() + "Z",
+            "offers": [offer.to_dict() for offer in self.offers if offer.active],
+        }
+
+
+class ProjectOffer(db.Model):
+    __tablename__ = "project_offers"
+    __table_args__ = (
+        db.UniqueConstraint("project_id", "source_id", "offer_type", "configuration", name="uq_project_offer_source_config"),
+        db.Index("ix_project_offers_type_availability", "offer_type", "availability_status"),
+        db.Index("ix_project_offers_project_active", "project_id", "active"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    project_id = db.Column(db.Integer, db.ForeignKey("development_projects.id", ondelete="CASCADE"), nullable=False)
+    offer_type = db.Column(db.String(20), nullable=False)
+    configuration = db.Column(db.String(80), nullable=False, default="unspecified", server_default="unspecified")
+    area_sqft = db.Column(db.Integer)
+    price_min = db.Column(db.BigInteger)
+    price_max = db.Column(db.BigInteger)
+    monthly_rent = db.Column(db.Integer)
+    deposit = db.Column(db.Integer)
+    availability_status = db.Column(db.String(24), nullable=False, default="unknown", server_default="unknown")
+    availability_note = db.Column(db.String(500))
+    source_id = db.Column(db.Integer, db.ForeignKey("project_data_sources.id", ondelete="RESTRICT"), nullable=False)
+    source_url = db.Column(db.String(2048), nullable=False)
+    source_checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    availability_checked_at = db.Column(db.DateTime)
+    active = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    project = db.relationship("DevelopmentProject", back_populates="offers")
+    source = db.relationship("ProjectDataSource")
+
+    def to_dict(self):
+        return {
+            "id": self.id, "offer_type": self.offer_type, "configuration": self.configuration,
+            "area_sqft": self.area_sqft, "price_min": self.price_min, "price_max": self.price_max,
+            "monthly_rent": self.monthly_rent, "deposit": self.deposit,
+            "availability_status": self.availability_status, "availability_note": self.availability_note,
+            "source_url": self.source_url, "source_name": self.source.name if self.source else None,
+            "source_checked_at": self.source_checked_at.isoformat() + "Z",
+            "availability_checked_at": self.availability_checked_at.isoformat() + "Z" if self.availability_checked_at else None,
+        }
+
+
+class ProjectIngestionRun(db.Model):
+    __tablename__ = "project_ingestion_runs"
+    id = db.Column(db.Integer, primary_key=True)
+    source_id = db.Column(db.Integer, db.ForeignKey("project_data_sources.id", ondelete="RESTRICT"), nullable=False)
+    file_name = db.Column(db.String(255), nullable=False)
+    status = db.Column(db.String(24), nullable=False)
+    rows_seen = db.Column(db.Integer, nullable=False, default=0)
+    projects_created = db.Column(db.Integer, nullable=False, default=0)
+    projects_updated = db.Column(db.Integer, nullable=False, default=0)
+    offers_created = db.Column(db.Integer, nullable=False, default=0)
+    offers_updated = db.Column(db.Integer, nullable=False, default=0)
+    errors_json = db.Column(db.Text)
+    started_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    finished_at = db.Column(db.DateTime)
+    source = db.relationship("ProjectDataSource")
