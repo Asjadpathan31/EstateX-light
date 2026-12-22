@@ -1,0 +1,61 @@
+# AIZAD Pune Metro project data
+
+The project directory is separate from user-created `properties`. It stores developer projects and sourced inventory for Pune Metro, including PCMC and surrounding urban corridors.
+
+## Database and API
+
+Migration: `0014_pune_project_directory`
+
+- `project_data_sources`: source registry and licence/terms review flag.
+- `development_projects`: one project record per source/external ID, RERA details, locality, construction/launch status and possession.
+- `project_offers`: separately sourced sale, rental and pre-booking offer rows.
+- `project_ingestion_runs`: CSV import audit summary and validation errors.
+
+Public read-only endpoints:
+
+- `GET /api/projects/?page=1&per_page=12`
+- Filters: `locality`, `status`, `offer_type=sale|rent|prebooking`, `search`
+- `GET /api/projects/stats`
+
+## Register an approved source
+
+Run inside `backend/` after applying migrations:
+
+```bash
+flask --app run:app register-project-source --code maharera_official --name "MahaRERA project records" --type maharera --url https://maharera.maharashtra.gov.in/
+```
+
+The `--terms-reviewed` flag is intentionally opt-in. Only set it after confirming the source's terms/licence permit AIZAD to retain and display the data. Registration is not legal approval.
+
+Other source types: `developer`, `owner`, `partner`, `portal`. Third-party portal data must not be scraped or republished unless AIZAD has permission/licence.
+
+## CSV ingestion
+
+Use `backend/pune_projects_template.csv` as the header template. Required columns:
+
+- `external_id`: stable ID from that source.
+- `name`, `locality`, `source_url`.
+
+Optional project fields include RERA number/status, project status, developer, property types and possession date (ISO `YYYY-MM-DD`).
+
+Offer fields are optional. Use `offer_type` = `sale`, `rent` or `prebooking`. For sale, use `price_min` / `price_max`; for rent, use `monthly_rent` / `deposit`. `availability_status` must be `available`, `unavailable` or `unknown`.
+
+```bash
+flask --app run:app ingest-projects-csv pune_projects.csv --source maharera_official --dry-run
+flask --app run:app ingest-projects-csv pune_projects.csv --source maharera_official
+```
+
+Dry-run validates and rolls back all changes. Imports are repeatable: the same source/external ID updates the project, and source/project/type/configuration identifies an offer.
+
+## Trust and freshness rules
+
+- A MahaRERA registration record confirms a registration fact only; it does not prove that units are available.
+- Do not infer sale/rental availability from project status, RERA registration, possession date, or a portal's cached search snippet.
+- Set availability to `available` only after a dated, direct check with the developer/owner or an authorised live feed. Otherwise use `unknown`.
+- Preserve the source URL and check timestamps. Refresh stale inventory before showing it as currently available.
+- Never place personal phone numbers, email addresses or other private contact details in the public project directory.
+- The import command does not crawl the web. Data must be collected from official public sources within their terms, licensed providers, or direct developer/owner/partner submissions.
+
+## Current rollout state
+
+The schema, API, CLI and regression tests are committed to `feat/production-foundation`. The migration has not been applied to production, and no project or offer records have been imported yet. Run exact-head CI and validate the data licence before loading a first dataset.
