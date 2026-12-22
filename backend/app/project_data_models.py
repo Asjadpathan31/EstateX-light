@@ -1,6 +1,9 @@
 """Sourced project directory, distinct from user-created property listings."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from . import db
+
+# Inventory is considered current only for seven days after a direct check.
+AVAILABILITY_MAX_AGE_DAYS = 7
 
 
 class ProjectDataSource(db.Model):
@@ -89,12 +92,25 @@ class ProjectOffer(db.Model):
     project = db.relationship("DevelopmentProject", back_populates="offers")
     source = db.relationship("ProjectDataSource")
 
+    def availability_is_stale(self, now=None):
+        checked = self.availability_checked_at
+        if checked is None:
+            return True
+        # Database timestamps are stored as naive UTC values in this project.
+        now = now or datetime.utcnow()
+        return checked < now - timedelta(days=AVAILABILITY_MAX_AGE_DAYS)
+
     def to_dict(self):
+        stale = self.availability_is_stale()
         return {
             "id": self.id, "offer_type": self.offer_type, "configuration": self.configuration,
             "area_sqft": self.area_sqft, "price_min": self.price_min, "price_max": self.price_max,
             "monthly_rent": self.monthly_rent, "deposit": self.deposit,
-            "availability_status": self.availability_status, "availability_note": self.availability_note,
+            # Never present an old positive/negative check as current availability.
+            "availability_status": "unknown" if stale else self.availability_status,
+            "reported_availability_status": self.availability_status,
+            "availability_is_stale": stale,
+            "availability_note": self.availability_note,
             "source_url": self.source_url, "source_name": self.source.name if self.source else None,
             "source_checked_at": self.source_checked_at.isoformat() + "Z",
             "availability_checked_at": self.availability_checked_at.isoformat() + "Z" if self.availability_checked_at else None,
