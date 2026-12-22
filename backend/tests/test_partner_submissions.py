@@ -91,6 +91,7 @@ def test_only_admin_can_review_partner_submissions(client, app):
     with app.app_context():
         admin = User.query.filter_by(email="partner-review-admin@example.com").one()
         admin.role = "admin"
+        admin_id = admin.id
         db.session.commit()
 
     listing = client.get("/api/admin/partner-submissions", headers=headers)
@@ -109,4 +110,4 @@ def test_only_admin_can_review_partner_submissions(client, app):
     with app.app_context():
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
         assert submission.status == "reviewed"
-        assert submission.reviewed_by == admin.id
+        assert submission.reviewed_by == admin_id
