@@ -24,6 +24,8 @@ export default function AdminDashboard() {
   const [sourceUploadFile, setSourceUploadFile] = useState(null)
   const [sourceUploadBusy, setSourceUploadBusy] = useState(false)
   const [sourceUploadPreview, setSourceUploadPreview] = useState(null)
+  const [ingestionRuns, setIngestionRuns] = useState([])
+  const [ingestionLoading, setIngestionLoading] = useState(true)
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -46,6 +48,18 @@ export default function AdminDashboard() {
       toast.error('Could not load moderation history')
     } finally {
       setAuditLoading(false)
+    }
+  }, [])
+
+  const loadIngestionRuns = useCallback(async () => {
+    setIngestionLoading(true)
+    try {
+      const response = await API.get('/admin/project-ingestion-runs', { params: { page: 1, per_page: 20 } })
+      setIngestionRuns(response.data.runs || [])
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not load CSV ingestion history')
+    } finally {
+      setIngestionLoading(false)
     }
   }, [])
 
@@ -102,7 +116,7 @@ export default function AdminDashboard() {
       const response = await API.post('/admin/project-sources/' + sourceId + '/ingest-csv', formData)
       setSourceUploadPreview(response.data.result)
       toast.success(dryRun ? 'CSV validation preview ready' : 'CSV ingestion completed')
-      if (!dryRun) { setSourceUploadFile(null); await loadProjectSources(); await loadAuditLogs() }
+      if (!dryRun) { setSourceUploadFile(null); await loadProjectSources(); await loadAuditLogs(); await loadIngestionRuns() }
     } catch (error) { toast.error(error.response?.data?.message || 'CSV upload failed') }
     finally { setSourceUploadBusy(false) }
   }
@@ -123,6 +137,7 @@ export default function AdminDashboard() {
   useEffect(() => { loadReports() }, [loadReports])
   useEffect(() => { loadProjectSources() }, [loadProjectSources])
   useEffect(() => { loadAuditLogs() }, [loadAuditLogs])
+  useEffect(() => { loadIngestionRuns() }, [loadIngestionRuns])
 
   const updateReport = async (id, nextStatus) => {
     setBusy(id)
@@ -290,6 +305,35 @@ export default function AdminDashboard() {
                       </div>
                     )}
                   </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section style={{ ...panel, marginTop: 24 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <div>
+              <h2 style={{ color: '#0a1628', fontSize: 18, margin: 0 }}>CSV ingestion history</h2>
+              <p style={{ color: '#64748b', fontSize: 13, margin: '5px 0 0' }}>Completed imports from approved project data sources. Validation-only previews remain in moderation audit activity.</p>
+            </div>
+            <button onClick={loadIngestionRuns} style={button}><RefreshCw size={14} /> Refresh history</button>
+          </div>
+          {ingestionLoading ? <p style={{ color: '#64748b' }}>Loading ingestion history…</p> : ingestionRuns.length === 0 ? (
+            <p style={{ color: '#64748b', margin: 0 }}>No CSV imports recorded yet.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {ingestionRuns.map(run => (
+                <article key={run.id} style={{ border: '1px solid #e8edf4', borderRadius: 12, padding: 13 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ color: '#0a1628', fontSize: 13 }}>{run.file_name}</strong>
+                      <p style={{ color: '#64748b', fontSize: 12, margin: '4px 0' }}>{run.source_name || 'Unknown source'} · {new Date(run.started_at).toLocaleString()}</p>
+                    </div>
+                    <span style={{ color: run.status === 'completed' ? '#166534' : '#92400e', background: run.status === 'completed' ? '#ecfdf5' : '#fffbeb', borderRadius: 20, padding: '4px 9px', height: 'fit-content', fontSize: 11, fontWeight: 700 }}>{run.status.replaceAll('_', ' ')}</span>
+                  </div>
+                  <p style={{ color: '#475569', fontSize: 12, margin: '6px 0' }}>Rows: {run.rows_seen} · Projects +{run.projects_created} / updated {run.projects_updated} · Offers +{run.offers_created} / updated {run.offers_updated}</p>
+                  {run.errors?.length > 0 && <details style={{ color: '#92400e', fontSize: 12 }}><summary>{run.errors.length} recorded errors (show up to 20)</summary><ul>{run.errors.map((error, index) => <li key={index}>{error}</li>)}</ul></details>}
                 </article>
               ))}
             </div>
