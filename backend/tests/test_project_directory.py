@@ -411,9 +411,9 @@ def test_csv_upload_time_does_not_refresh_project_source_check(tmp_path, app):
     csv_path = tmp_path / "project-check.csv"
     checked_at = "2026-12-22T10:30:00+05:30"
     csv_path.write_text(
-        "external_id,name,locality,source_url,project_checked_at\\n"
-        "PUNE-UNCHECKED,Unchecked Residency,Baner,https://example.test/unchecked,\\n"
-        f"PUNE-CHECKED,Checked Residency,Wakad,https://example.test/checked,{checked_at}\\n",
+        "external_id,name,locality,source_url,project_checked_at\n"
+        "PUNE-UNCHECKED,Unchecked Residency,Baner,https://example.test/unchecked,\n"
+        f"PUNE-CHECKED,Checked Residency,Wakad,https://example.test/checked,{checked_at}\n",
         encoding="utf-8",
     )
     with app.app_context():
@@ -427,8 +427,8 @@ def test_csv_upload_time_does_not_refresh_project_source_check(tmp_path, app):
 
         # Re-uploading without a new check must not erase or refresh the old evidence.
         csv_path.write_text(
-            "external_id,name,locality,source_url,project_checked_at\\n"
-            "PUNE-CHECKED,Checked Residency Updated,Wakad,https://example.test/checked,\\n",
+            "external_id,name,locality,source_url,project_checked_at\n"
+            "PUNE-CHECKED,Checked Residency Updated,Wakad,https://example.test/checked,\n",
             encoding="utf-8",
         )
         ingest_projects_csv(csv_path, "test-source")
@@ -439,8 +439,8 @@ def test_csv_upload_time_does_not_refresh_project_source_check(tmp_path, app):
 def test_project_check_timestamp_requires_timezone(tmp_path, app):
     csv_path = tmp_path / "invalid-project-check.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url,project_checked_at\\n"
-        "PUNE-INVALID-CHECK,Invalid Check Residency,Baner,https://example.test/invalid,2026-12-22T10:30:00\\n",
+        "external_id,name,locality,source_url,project_checked_at\n"
+        "PUNE-INVALID-CHECK,Invalid Check Residency,Baner,https://example.test/invalid,2026-12-22T10:30:00\n",
         encoding="utf-8",
     )
     with app.app_context():
