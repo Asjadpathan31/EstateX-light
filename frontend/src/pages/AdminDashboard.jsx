@@ -19,6 +19,8 @@ export default function AdminDashboard() {
   const [projectSources, setProjectSources] = useState([])
   const [sourcesLoading, setSourcesLoading] = useState(true)
   const [sourceBusy, setSourceBusy] = useState(null)
+  const [sourceCreateBusy, setSourceCreateBusy] = useState(false)
+  const [sourceForm, setSourceForm] = useState({ code: '', name: '', source_type: 'maharera', base_url: '' })
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -55,6 +57,23 @@ export default function AdminDashboard() {
       setSourcesLoading(false)
     }
   }, [sourceStatus])
+
+  const registerProjectSource = async (event) => {
+    event.preventDefault()
+    setSourceCreateBusy(true)
+    try {
+      await API.post('/admin/project-sources', sourceForm)
+      toast.success('Source registered and held for review')
+      setSourceForm({ code: '', name: '', source_type: 'maharera', base_url: '' })
+      setSourceStatus('pending')
+      await loadProjectSources()
+      await loadAuditLogs()
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not register project source')
+    } finally {
+      setSourceCreateBusy(false)
+    }
+  }
 
   const reviewProjectSource = async (sourceId, nextStatus) => {
     setSourceBusy(sourceId)
@@ -179,6 +198,21 @@ export default function AdminDashboard() {
               <button onClick={loadProjectSources} style={button}><RefreshCw size={14} /> Refresh</button>
             </div>
           </div>
+          <form onSubmit={registerProjectSource} style={{ border: '1px solid #e8edf4', borderRadius: 12, padding: 15, marginBottom: 16 }}>
+            <strong style={{ color: '#0a1628', display: 'block', marginBottom: 10 }}>Register a data source</strong>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 9 }}>
+              <input aria-label="Source code" required maxLength={80} placeholder="Unique source code" value={sourceForm.code} onChange={event => setSourceForm(current => ({ ...current, code: event.target.value }))} style={{ ...button, textAlign: 'left', fontWeight: 400 }} />
+              <input aria-label="Source name" required maxLength={160} placeholder="Source name" value={sourceForm.name} onChange={event => setSourceForm(current => ({ ...current, name: event.target.value }))} style={{ ...button, textAlign: 'left', fontWeight: 400 }} />
+              <select aria-label="Source type" value={sourceForm.source_type} onChange={event => setSourceForm(current => ({ ...current, source_type: event.target.value }))} style={{ ...button, textAlign: 'left', fontWeight: 400 }}>
+                <option value="maharera">MahaRERA</option><option value="developer">Developer</option><option value="owner">Owner</option><option value="partner">Authorised partner</option><option value="portal">Portal (review required)</option>
+              </select>
+              <input aria-label="Source website URL" type="url" placeholder="Website URL (optional)" value={sourceForm.base_url} onChange={event => setSourceForm(current => ({ ...current, base_url: event.target.value }))} style={{ ...button, textAlign: 'left', fontWeight: 400 }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+              <small style={{ color: '#64748b' }}>New sources start disabled and pending. Terms review and admin approval are required before ingestion.</small>
+              <button type="submit" disabled={sourceCreateBusy} style={{ ...button, background: '#0a1628', color: '#fff', borderColor: '#0a1628', opacity: sourceCreateBusy ? 0.65 : 1 }}>{sourceCreateBusy ? 'Registering…' : 'Register source'}</button>
+            </div>
+          </form>
           {sourcesLoading ? <p style={{ color: '#64748b' }}>Loading project sources…</p> : projectSources.length === 0 ? (
             <div style={{ border: '1px dashed #dbe2ec', borderRadius: 12, padding: 24, textAlign: 'center' }}>
               <ShieldCheck size={27} color="#94a3b8" style={{ margin: '0 auto 8px' }} />
