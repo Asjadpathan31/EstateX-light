@@ -43,7 +43,7 @@ export default function Navbar() {
             </motion.div>
           </Link>
           <div className="hide-mobile" style={{ display:'flex', alignItems:'center', gap:32 }}>
-            {[['/', 'Home'], ['/properties', 'Properties']].map(([to, label]) => (
+            {[['/', 'Home'], ['/properties', 'Properties'], ['/projects', 'New Projects']].map(([to, label]) => (
               <NavLink key={to} to={to} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>{label}</NavLink>
             ))}
             {user && <NavLink to="/add-property" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>List Property</NavLink>}
@@ -103,7 +103,7 @@ export default function Navbar() {
           <motion.div initial={{ opacity:0,x:'100%' }} animate={{ opacity:1,x:0 }} exit={{ opacity:0,x:'100%' }}
             transition={{ type:'spring', damping:28, stiffness:280 }}
             style={{ position:'fixed', inset:0, zIndex:490, background:'#fff', paddingTop:86, padding:'86px 24px 40px', display:'flex', flexDirection:'column', gap:6 }}>
-            {[['/', 'Home'], ['/properties','Properties'], ...(user ? [['/add-property','List Property'],['/dashboard','Dashboard'], ...(user.role === 'admin' ? [['/admin','Admin Moderation']] : [])] : [])].map(([to,label],i) => (
+            {[['/', 'Home'], ['/properties','Properties'], ['/projects','New Projects'], ...(user ? [['/add-property','List Property'],['/dashboard','Dashboard'], ...(user.role === 'admin' ? [['/admin','Admin Moderation']] : [])] : [])].map(([to,label],i) => (
               <motion.div key={to} initial={{ opacity:0,x:30 }} animate={{ opacity:1,x:0 }} transition={{ delay:i*0.06 }}>
                 <NavLink to={to} onClick={() => setMobileOpen(false)}
                   style={({ isActive }) => ({ display:'block', padding:'14px 18px', borderRadius:14, textDecoration:'none', fontSize:'1.05rem', fontWeight:600, color:isActive?'#0a1628':'#4a5568', background:isActive?'#f1f3f7':'transparent' })}>
