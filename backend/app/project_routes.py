@@ -1,7 +1,8 @@
 """Public read-only API for AIZAD's Pune Metro project directory."""
+from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
-from .project_data_models import DevelopmentProject, ProjectOffer
+from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectOffer
 
 project_directory_bp = Blueprint("project_directory", __name__)
 
@@ -45,6 +46,12 @@ def list_projects():
 def project_stats():
     projects = DevelopmentProject.query.filter_by(active=True)
     offers = ProjectOffer.query.filter_by(active=True)
+    fresh_after = datetime.utcnow() - timedelta(days=AVAILABILITY_MAX_AGE_DAYS)
+    fresh_confirmed = offers.filter(
+        ProjectOffer.availability_status.in_(["available", "unavailable"]),
+        ProjectOffer.availability_checked_at.isnot(None),
+        ProjectOffer.availability_checked_at >= fresh_after,
+    )
     return jsonify({
         "projects": projects.count(),
         "under_construction": projects.filter_by(project_status="under_construction").count(),
@@ -52,5 +59,6 @@ def project_stats():
         "sale_offers": offers.filter_by(offer_type="sale").count(),
         "rental_offers": offers.filter_by(offer_type="rent").count(),
         "prebooking_offers": offers.filter_by(offer_type="prebooking").count(),
-        "availability_confirmed": offers.filter(ProjectOffer.availability_status.in_(["available", "unavailable"])).count(),
+        "availability_confirmed": fresh_confirmed.count(),
+        "availability_max_age_days": AVAILABILITY_MAX_AGE_DAYS,
     })
