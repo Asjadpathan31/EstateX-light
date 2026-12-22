@@ -145,6 +145,43 @@ def test_unreviewed_source_cannot_ingest(tmp_path, app):
         assert DevelopmentProject.query.count() == 0
 
 
+def test_admin_can_register_project_source_disabled_until_approved(client, app):
+    from app.models import User
+
+    signup = client.post("/api/auth/signup", json={
+        "username": "Source Registrar", "email": "source-registrar@example.com",
+        "password": "strong-pass-123",
+    })
+    token = signup.get_json()["access_token"]
+    with app.app_context():
+        user = User.query.filter_by(email="source-registrar@example.com").one()
+        user.role = "admin"
+        db.session.commit()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post("/api/admin/project-sources", headers=headers, json={
+        "code": "maharera-pune", "name": "MahaRERA Pune",
+        "source_type": "maharera", "base_url": "https://maharera.mahaonline.gov.in",
+    })
+    assert created.status_code == 201
+    source = created.get_json()["source"]
+    assert source["approval_status"] == "pending"
+    assert source["terms_reviewed"] is False
+    assert source["enabled"] is False
+
+    duplicate = client.post("/api/admin/project-sources", headers=headers, json={
+        "code": "maharera-pune", "name": "Duplicate", "source_type": "maharera",
+    })
+    assert duplicate.status_code == 409
+
+    invalid_url = client.post("/api/admin/project-sources", headers=headers, json={
+        "code": "bad-url", "name": "Bad URL", "source_type": "partner",
+        "base_url": "javascript:alert(1)",
+    })
+    assert invalid_url.status_code == 400
+
+
+
 
 def test_admin_can_review_project_sources_with_terms_gate(client, app):
     from app.models import User
@@ -179,6 +216,7 @@ def test_admin_can_review_project_sources_with_terms_gate(client, app):
                             headers=headers, json={"status": "approved", "note": "Terms reviewed"})
     assert approved.status_code == 200
     assert approved.get_json()["source"]["approval_status"] == "approved"
+    assert approved.get_json()["source"]["enabled"] is True
     audit = client.get("/api/admin/audit-logs", headers=headers)
     assert audit.status_code == 200
     assert audit.get_json()["logs"][0]["action"] == "project_source_approved"
