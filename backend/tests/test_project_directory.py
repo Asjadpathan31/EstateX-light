@@ -407,6 +407,27 @@ def test_availability_check_timestamp_requires_timezone(tmp_path, app):
 
 
 
+
+def test_future_verification_timestamps_are_rejected(tmp_path, app):
+    from datetime import timezone
+
+    future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    csv_path = tmp_path / "future-check.csv"
+    csv_path.write_text(
+        "external_id,name,locality,source_url,project_checked_at,offer_type,availability_status,availability_checked_at\\n"
+        f"PUNE-FUTURE,Future Check Residency,Baner,https://example.test/future,{future},sale,available,{future}\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["status"] == "completed_with_errors"
+        assert len(result["errors"]) == 1
+        assert "project_checked_at cannot be in the future" in result["errors"][0]
+        assert DevelopmentProject.query.count() == 0
+        assert ProjectOffer.query.count() == 0
+
+
 def test_csv_upload_time_does_not_refresh_project_source_check(tmp_path, app):
     csv_path = tmp_path / "project-check.csv"
     checked_at = "2026-12-22T10:30:00+05:30"
