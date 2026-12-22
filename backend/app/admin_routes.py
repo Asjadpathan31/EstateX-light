@@ -194,6 +194,10 @@ def review_project_source_terms(source_id):
     if not reviewed:
         source.enabled = False
         source.approval_status = "pending"
+    else:
+        # Terms review is a prerequisite, not approval. A pending source must
+        # remain disabled until the separate approval action is completed.
+        source.enabled = source.approval_status == "approved"
     db.session.add(ModerationAuditLog(
         actor_id=admin.id, action="project_source_terms_reviewed" if reviewed else "project_source_terms_review_revoked",
         entity_type="project_data_source", entity_id=source.id,
