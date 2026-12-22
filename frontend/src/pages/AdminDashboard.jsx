@@ -75,6 +75,20 @@ export default function AdminDashboard() {
     }
   }
 
+  const markSourceTermsReviewed = async (sourceId) => {
+    setSourceBusy(sourceId)
+    try {
+      await API.patch(`/admin/project-sources/${sourceId}/terms-review`, { reviewed: true })
+      toast.success('Terms review recorded; source is still pending approval')
+      await loadProjectSources()
+      await loadAuditLogs()
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not record terms review')
+    } finally {
+      setSourceBusy(null)
+    }
+  }
+
   const reviewProjectSource = async (sourceId, nextStatus) => {
     setSourceBusy(sourceId)
     try {
@@ -236,6 +250,7 @@ export default function AdminDashboard() {
                     </div>
                     {source.approval_status === 'pending' && (
                       <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                        {!source.terms_reviewed && <button disabled={sourceBusy === source.id} onClick={() => markSourceTermsReviewed(source.id)} style={{ ...button, background: '#fffbeb', color: '#92400e', borderColor: '#fde68a' }}>Record terms review</button>}
                         <button disabled={sourceBusy === source.id || !source.terms_reviewed} onClick={() => reviewProjectSource(source.id, 'approved')} style={{ ...button, background: source.terms_reviewed ? '#ecfdf5' : '#f1f5f9', color: source.terms_reviewed ? '#166534' : '#94a3b8', borderColor: '#bbf7d0', cursor: source.terms_reviewed ? 'pointer' : 'not-allowed' }} title={source.terms_reviewed ? 'Approve source' : 'Terms must be reviewed first'}><CheckCircle size={14} /> Approve</button>
                         <button disabled={sourceBusy === source.id} onClick={() => reviewProjectSource(source.id, 'rejected')} style={{ ...button, background: '#fff1f2', color: '#9f1239', borderColor: '#fecdd3' }}><XCircle size={14} /> Reject</button>
                       </div>
