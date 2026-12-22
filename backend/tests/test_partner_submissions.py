@@ -67,12 +67,17 @@ def test_partner_submission_validates_fields_and_project_url(client):
         "/api/projects/partner-submissions",
         json=_payload(project_url="javascript:alert(1)"),
     )
+    credential_url = client.post(
+        "/api/projects/partner-submissions",
+        json=_payload(project_url="https://user:secret@example.com/project"),
+    )
     oversized = client.post(
         "/api/projects/partner-submissions",
         json=_payload(message="x" * 2001),
     )
     assert missing.status_code == 400
     assert invalid_url.status_code == 400
+    assert credential_url.status_code == 400
     assert oversized.status_code == 400
 
 
