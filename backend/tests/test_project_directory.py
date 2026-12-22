@@ -287,7 +287,7 @@ def test_admin_can_view_project_ingestion_history(client, app):
         db.session.commit()
         source_id = source.id
     headers = {'Authorization': f'Bearer {token}'}
-    csv_text = 'external_id,name,locality,source_url\\nPUNE-HISTORY-01,History Residency,Baner,https://example.test/history\\n'
+    csv_text = 'external_id,name,locality,source_url\nPUNE-HISTORY-01,History Residency,Baner,https://example.test/history\n'
     imported = client.post(f'/api/admin/project-sources/{source_id}/ingest-csv', headers=headers, data={'file': (BytesIO(csv_text.encode()), 'authorised-projects.csv'), 'dry_run': 'false'}, content_type='multipart/form-data')
     assert imported.status_code == 200
     history = client.get('/api/admin/project-ingestion-runs?per_page=10', headers=headers)
