@@ -82,6 +82,8 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                                ("area_sqft", "price_min", "price_max", "monthly_rent", "deposit")}
                     if numbers["price_min"] is not None and numbers["price_max"] is not None and numbers["price_max"] < numbers["price_min"]:
                         raise ValueError(f"row {row_no}: price_max cannot be below price_min")
+                    # Validate every date before mutating an existing project record.
+                    possession_date = _possession(row.get("possession_date"), row_no)
                     project = DevelopmentProject.query.filter_by(
                         source_id=source.id, external_id=row["external_id"].strip()
                     ).first()
@@ -98,7 +100,7 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                     project.region = (row.get("region") or "Pune Metro").strip()
                     project.address = (row.get("address") or "").strip() or None
                     project.property_types = (row.get("property_types") or "").strip() or None
-                    project.possession_date = _possession(row.get("possession_date"), row_no)
+                    project.possession_date = possession_date
                     project.description = (row.get("description") or "").strip() or None
                     project.source_url, project.source_checked_at, project.active = row["source_url"].strip(), now, True
                     db.session.flush()
