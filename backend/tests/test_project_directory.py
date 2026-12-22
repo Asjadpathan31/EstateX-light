@@ -404,3 +404,49 @@ def test_availability_check_timestamp_requires_timezone(tmp_path, app):
         assert any("must be an ISO 8601 timestamp with timezone" in error for error in result["errors"])
         assert ProjectOffer.query.count() == 0
 
+
+
+
+def test_csv_upload_time_does_not_refresh_project_source_check(tmp_path, app):
+    csv_path = tmp_path / "project-check.csv"
+    checked_at = "2026-12-22T10:30:00+05:30"
+    csv_path.write_text(
+        "external_id,name,locality,source_url,project_checked_at\\n"
+        "PUNE-UNCHECKED,Unchecked Residency,Baner,https://example.test/unchecked,\\n"
+        f"PUNE-CHECKED,Checked Residency,Wakad,https://example.test/checked,{checked_at}\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["projects_created"] == 2
+        unchecked = DevelopmentProject.query.filter_by(external_id="PUNE-UNCHECKED").one()
+        checked = DevelopmentProject.query.filter_by(external_id="PUNE-CHECKED").one()
+        assert unchecked.source_checked_at is None
+        assert checked.source_checked_at == datetime(2026, 12, 22, 5, 0)
+
+        # Re-uploading without a new check must not erase or refresh the old evidence.
+        csv_path.write_text(
+            "external_id,name,locality,source_url,project_checked_at\\n"
+            "PUNE-CHECKED,Checked Residency Updated,Wakad,https://example.test/checked,\\n",
+            encoding="utf-8",
+        )
+        ingest_projects_csv(csv_path, "test-source")
+        checked = DevelopmentProject.query.filter_by(external_id="PUNE-CHECKED").one()
+        assert checked.source_checked_at == datetime(2026, 12, 22, 5, 0)
+
+
+def test_project_check_timestamp_requires_timezone(tmp_path, app):
+    csv_path = tmp_path / "invalid-project-check.csv"
+    csv_path.write_text(
+        "external_id,name,locality,source_url,project_checked_at\\n"
+        "PUNE-INVALID-CHECK,Invalid Check Residency,Baner,https://example.test/invalid,2026-12-22T10:30:00\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["status"] == "completed_with_errors"
+        assert any("project_checked_at must be an ISO 8601 timestamp with timezone" in error
+                   for error in result["errors"])
+        assert DevelopmentProject.query.count() == 0
