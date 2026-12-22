@@ -59,3 +59,23 @@ Dry-run validates and rolls back all changes. Imports are repeatable: the same s
 ## Current rollout state
 
 The schema, API, CLI and regression tests are committed to `feat/production-foundation`. The migration has not been applied to production, and no project or offer records have been imported yet. Run exact-head CI and validate the data licence before loading a first dataset.
+
+
+## Partner project submissions (migration 0018)
+
+Builders, authorised channel partners and owners can submit a project lead without receiving access to the admin dashboard:
+
+- `POST /api/projects/partner-submissions` accepts contact name, organisation, email, optional phone, project name, locality, optional RERA number, project URL and a short message.
+- The submitter must explicitly confirm both that they are authorised to submit the project information and that they have the rights to share the supplied information.
+- The endpoint is rate-limited to five submissions per hour per client IP. It validates field lengths and only accepts absolute HTTP(S) project URLs.
+- A successful response contains only the submission ID and pending status. Contact details remain private and are not exposed by the public project directory.
+- Submissions are stored as `pending`; they do not create a public project, approve a data source, or verify availability.
+
+Admin review:
+
+- `GET /api/admin/partner-submissions?status=pending` lists the private review queue (admin JWT required).
+- `PATCH /api/admin/partner-submissions/<id>` accepts `{"status":"reviewed","note":"..."}` or `{"status":"rejected","note":"..."}`.
+- Review actions are written to the moderation audit log. Marking a submission reviewed is not the same as approving the source or publishing project data.
+- Before importing anything, staff must independently verify the submitter's identity/authority, obtain any required written data and media permissions, check RERA facts against the official record, and create/review an approved source. Only then can a separate CSV dry-run/import be performed.
+
+No document upload is enabled in this first intake version. Partners should not send identity documents, title deeds or other sensitive personal documents through this form; request only the minimum evidence needed through an approved secure channel.
