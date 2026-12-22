@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from io import BytesIO
 
 from app import db
 from app.project_data_ingestion import ingest_projects_csv
@@ -221,3 +222,97 @@ def test_admin_can_review_project_sources_with_terms_gate(client, app):
     audit = client.get("/api/admin/audit-logs", headers=headers)
     assert audit.status_code == 200
     assert audit.get_json()["logs"][0]["action"] == "project_source_approved"
+
+
+def test_admin_csv_upload_dry_run_and_ingestion(client, app):
+    from app.models import User
+    from app.project_data_models import ProjectDataSource
+
+    signup = client.post("/api/auth/signup", json={
+        "username": "CSV Admin", "email": "csv-admin@example.com",
+        "password": "strong-pass-123",
+    })
+    token = signup.get_json()["access_token"]
+    with app.app_context():
+        user = User.query.filter_by(email="csv-admin@example.com").one()
+        user.role = "admin"
+        source = ProjectDataSource(
+            code="csv-upload-source", name="CSV upload source", source_type="partner",
+            terms_reviewed=True, enabled=True, approval_status="approved",
+        )
+        db.session.add(source)
+        db.session.commit()
+        source_id = source.id
+    headers = {"Authorization": f"Bearer {token}"}
+    csv_text = (
+        "external_id,name,locality,source_url,project_status\\n"
+        "PUNE-UPLOAD-01,Upload Residency,Wakad,https://example.test/upload,under_construction\\n"
+    )
+
+    preview = client.post(
+        f"/api/admin/project-sources/{source_id}/ingest-csv",
+        headers=headers,
+        data={"file": (BytesIO(csv_text.encode()), "projects.csv"), "dry_run": "true"},
+        content_type="multipart/form-data",
+    )
+    assert preview.status_code == 200
+    assert preview.get_json()["result"]["status"] == "dry_run"
+    assert preview.get_json()["result"]["projects_created"] == 1
+    with app.app_context():
+        assert DevelopmentProject.query.filter_by(external_id="PUNE-UPLOAD-01").count() == 0
+
+    imported = client.post(
+        f"/api/admin/project-sources/{source_id}/ingest-csv",
+        headers=headers,
+        data={"file": (BytesIO(csv_text.encode()), "projects.csv"), "dry_run": "false"},
+        content_type="multipart/form-data",
+    )
+    assert imported.status_code == 200
+    assert imported.get_json()["result"]["status"] == "completed"
+    with app.app_context():
+        assert DevelopmentProject.query.filter_by(external_id="PUNE-UPLOAD-01").count() == 1
+
+
+def test_admin_csv_upload_rejects_unapproved_source_and_non_csv(client, app):
+    from app.models import User
+    from app.project_data_models import ProjectDataSource
+
+    signup = client.post("/api/auth/signup", json={
+        "username": "CSV Gate Admin", "email": "csv-gate@example.com",
+        "password": "strong-pass-123",
+    })
+    token = signup.get_json()["access_token"]
+    with app.app_context():
+        user = User.query.filter_by(email="csv-gate@example.com").one()
+        user.role = "admin"
+        source = ProjectDataSource(
+            code="csv-pending-source", name="Pending CSV source", source_type="partner",
+            terms_reviewed=False, enabled=False, approval_status="pending",
+        )
+        db.session.add(source)
+        db.session.commit()
+        source_id = source.id
+    headers = {"Authorization": f"Bearer {token}"}
+
+    blocked = client.post(
+        f"/api/admin/project-sources/{source_id}/ingest-csv",
+        headers=headers,
+        data={"file": (BytesIO(b"external_id,name,locality,source_url\\n"), "projects.csv")},
+        content_type="multipart/form-data",
+    )
+    assert blocked.status_code == 409
+
+    # Filename/content checks happen only after source authorization.
+    with app.app_context():
+        source = db.session.get(ProjectDataSource, source_id)
+        source.terms_reviewed = True
+        source.enabled = True
+        source.approval_status = "approved"
+        db.session.commit()
+    rejected = client.post(
+        f"/api/admin/project-sources/{source_id}/ingest-csv",
+        headers=headers,
+        data={"file": (BytesIO(b"not a csv"), "projects.txt")},
+        content_type="multipart/form-data",
+    )
+    assert rejected.status_code == 400
