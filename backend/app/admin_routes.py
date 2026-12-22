@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
-from .project_data_models import ProjectDataSource, ProjectIngestionRun
+from .project_data_models import ProjectDataSource, ProjectIngestionRun, ProjectPartnerSubmission
 from .project_data_ingestion import ingest_projects_csv
 from datetime import datetime
 from urllib.parse import urlparse
@@ -368,3 +368,64 @@ def review_project_source(source_id):
     ))
     db.session.commit()
     return jsonify({"message": "Project data source review saved", "source": source.to_dict()})
+
+
+
+@admin_bp.route("/partner-submissions", methods=["GET"])
+@jwt_required()
+@limiter.limit("60 per minute")
+def list_partner_submissions():
+    if not _require_admin():
+        return jsonify({"message": "Admin access required"}), 403
+    status = request.args.get("status", "pending")
+    if status not in {"pending", "reviewed", "rejected", "all"}:
+        return jsonify({"message": "Invalid submission status"}), 400
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    per_page = min(max(request.args.get("per_page", 20, type=int) or 20, 1), 100)
+    query = ProjectPartnerSubmission.query
+    if status != "all":
+        query = query.filter_by(status=status)
+    result = query.order_by(ProjectPartnerSubmission.created_at.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    return jsonify({
+        "submissions": [item.to_admin_dict() for item in result.items],
+        "total": result.total, "page": result.page, "pages": result.pages,
+    })
+
+
+@admin_bp.route("/partner-submissions/<int:submission_id>", methods=["PATCH"])
+@jwt_required()
+@limiter.limit("30 per minute")
+def review_partner_submission(submission_id):
+    admin = _require_admin()
+    if not admin:
+        return jsonify({"message": "Admin access required"}), 403
+    submission = db.get_or_404(ProjectPartnerSubmission, submission_id)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) - {"status", "note"}:
+        return jsonify({"message": "Provide status and optional note only"}), 400
+    status = data.get("status")
+    note = data.get("note", "")
+    if status not in {"reviewed", "rejected"}:
+        return jsonify({"message": "Status must be reviewed or rejected"}), 400
+    if not isinstance(note, str) or len(note) > 500:
+        return jsonify({"message": "Note must be text of at most 500 characters"}), 400
+    before = {"status": submission.status, "review_note": submission.review_note}
+    submission.status = status
+    submission.review_note = note.strip() or None
+    submission.reviewed_by = admin.id
+    submission.reviewed_at = datetime.utcnow()
+    db.session.add(ModerationAuditLog(
+        actor_id=admin.id,
+        action="partner_submission_" + status,
+        entity_type="project_partner_submission",
+        entity_id=submission.id,
+        before_data=json.dumps(before),
+        after_data=json.dumps({"status": status, "review_note": submission.review_note}),
+    ))
+    db.session.commit()
+    return jsonify({
+        "message": "Partner submission review saved",
+        "submission": submission.to_admin_dict(),
+    })
