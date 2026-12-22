@@ -450,3 +450,25 @@ def test_project_check_timestamp_requires_timezone(tmp_path, app):
         assert any("project_checked_at must be an ISO 8601 timestamp with timezone" in error
                    for error in result["errors"])
         assert DevelopmentProject.query.count() == 0
+
+
+
+def test_offer_import_timestamp_is_not_presented_as_availability_verification(tmp_path, app):
+    csv_path = tmp_path / "offer-import.csv"
+    csv_path.write_text(
+        "external_id,name,locality,source_url,offer_type,configuration,availability_status\\n"
+        "PUNE-OFFER-IMPORT,Offer Import Residency,Wakad,https://example.test/offer,sale,2 BHK,available\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["status"] == "completed"
+        offer = ProjectOffer.query.one()
+        assert offer.source_imported_at is not None
+        assert offer.availability_checked_at is None
+        payload = offer.to_dict()
+        assert payload["source_imported_at"] is not None
+        assert payload["availability_status"] == "unknown"
+        assert payload["availability_is_stale"] is True
+        assert "source_checked_at" not in payload
