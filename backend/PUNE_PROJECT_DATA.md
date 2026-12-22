@@ -78,4 +78,4 @@ Admin review:
 - Review actions are written to the moderation audit log. Marking a submission reviewed is not the same as approving the source or publishing project data.
 - Before importing anything, staff must independently verify the submitter's identity/authority, obtain any required written data and media permissions, check RERA facts against the official record, and create/review an approved source. Only then can a separate CSV dry-run/import be performed.
 
-No document upload is enabled in this first intake version. Partners should not send identity documents, title deeds or other sensitive personal documents through this form; request only the minimum evidence needed through an approved secure channel.
+Frontend entry points: public form at `/partner-with-us`; admin review queue at `/admin/partner-submissions` (admin role required). The public form is linked from the site navigation and footer. No document upload is enabled in this first intake version. Partners should not send identity documents, title deeds or other sensitive personal documents through this form; request only the minimum evidence needed through an approved secure channel.
