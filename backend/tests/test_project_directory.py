@@ -290,13 +290,26 @@ def test_admin_can_view_project_ingestion_history(client, app):
     csv_text = 'external_id,name,locality,source_url\nPUNE-HISTORY-01,History Residency,Baner,https://example.test/history\n'
     imported = client.post(f'/api/admin/project-sources/{source_id}/ingest-csv', headers=headers, data={'file': (BytesIO(csv_text.encode()), 'authorised-projects.csv'), 'dry_run': 'false'}, content_type='multipart/form-data')
     assert imported.status_code == 200
-    history = client.get('/api/admin/project-ingestion-runs?per_page=10', headers=headers)
+    second_import = client.post(
+        f'/api/admin/project-sources/{source_id}/ingest-csv',
+        headers=headers,
+        data={'file': (BytesIO(csv_text.encode()), 'second-import.csv'), 'dry_run': 'false'},
+        content_type='multipart/form-data',
+    )
+    assert second_import.status_code == 200
+
+    history = client.get('/api/admin/project-ingestion-runs?page=1&per_page=1', headers=headers)
     assert history.status_code == 200
     body = history.get_json()
-    assert body['total'] == 1
-    assert body['runs'][0]['file_name'] == 'authorised-projects.csv'
+    assert body['total'] == 2
+    assert body['pages'] == 2
+    assert body['runs'][0]['file_name'] == 'second-import.csv'
     assert body['runs'][0]['source_id'] == source_id
-    assert body['runs'][0]['projects_created'] == 1
+    assert body['runs'][0]['projects_updated'] == 1
+
+    older_history = client.get('/api/admin/project-ingestion-runs?page=2&per_page=1', headers=headers)
+    assert older_history.status_code == 200
+    assert older_history.get_json()['runs'][0]['file_name'] == 'authorised-projects.csv'
     assert client.get('/api/admin/project-ingestion-runs').status_code == 401
 
 def test_admin_csv_upload_rejects_unapproved_source_and_non_csv(client, app):
