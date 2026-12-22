@@ -173,6 +173,39 @@ def register_project_source():
                     "source": source.to_dict()}), 201
 
 
+@admin_bp.route("/project-sources/<int:source_id>/terms-review", methods=["PATCH"])
+@jwt_required()
+@limiter.limit("30 per minute")
+def review_project_source_terms(source_id):
+    admin = _require_admin()
+    if not admin:
+        return jsonify({"message": "Admin access required"}), 403
+    source = db.get_or_404(ProjectDataSource, source_id)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) - {"reviewed", "note"}:
+        return jsonify({"message": "Provide reviewed and optional note only"}), 400
+    reviewed = data.get("reviewed")
+    note = data.get("note", "")
+    if not isinstance(reviewed, bool) or not isinstance(note, str) or len(note) > 500:
+        return jsonify({"message": "reviewed must be boolean and note must be at most 500 characters"}), 400
+    before = {"terms_reviewed": source.terms_reviewed, "enabled": source.enabled,
+              "approval_status": source.approval_status}
+    source.terms_reviewed = reviewed
+    if not reviewed:
+        source.enabled = False
+        source.approval_status = "pending"
+    db.session.add(ModerationAuditLog(
+        actor_id=admin.id, action="project_source_terms_reviewed" if reviewed else "project_source_terms_review_revoked",
+        entity_type="project_data_source", entity_id=source.id,
+        before_data=json.dumps(before),
+        after_data=json.dumps({"terms_reviewed": source.terms_reviewed,
+                               "enabled": source.enabled, "approval_status": source.approval_status,
+                               "note": note.strip() or None}),
+    ))
+    db.session.commit()
+    return jsonify({"message": "Source terms review state updated", "source": source.to_dict()})
+
+
 @admin_bp.route("/project-sources/<int:source_id>/approval", methods=["PATCH"])
 @jwt_required()
 @limiter.limit("30 per minute")
