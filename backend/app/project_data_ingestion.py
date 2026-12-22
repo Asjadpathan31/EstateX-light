@@ -1,7 +1,7 @@
 """Validated, repeatable CSV ingestion for licensed AIZAD project data."""
 import csv
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 import click
@@ -48,9 +48,13 @@ def _checked_at(value, row, field):
         checked = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
         if checked.tzinfo is None:
             raise ValueError()
-        return checked.astimezone(timezone.utc).replace(tzinfo=None)
     except ValueError:
         raise ValueError(f"row {row}: {field} must be an ISO 8601 timestamp with timezone")
+    # Permit small clock skew, but never accept a materially future-dated
+    # check as evidence of a verification that has not happened yet.
+    if checked > datetime.now(timezone.utc) + timedelta(minutes=5):
+        raise ValueError(f"row {row}: {field} cannot be in the future")
+    return checked.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _availability_checked_at(value, row):
