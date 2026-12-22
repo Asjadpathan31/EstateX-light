@@ -16,6 +16,8 @@ const PropertyDetail = lazy(() => import('./pages/PropertyDetail'))
 const AddProperty = lazy(() => import('./pages/AddProperty'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
+const PartnerWithUs = lazy(() => import('./pages/PartnerWithUs'))
+const PartnerSubmissionsAdmin = lazy(() => import('./pages/PartnerSubmissionsAdmin'))
 
 function Loader() {
   return (
@@ -48,20 +50,22 @@ function AppRoutes() {
       <Navbar />
       <Suspense fallback={<Loader />}>
       <Routes>
-        <Route path="/"               element={<Home />} />
-        <Route path="/login"          element={<Login />} />
-        <Route path="/register"       element={<Register />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/verify-email"    element={<VerifyEmail />} />
-        <Route path="/reset-password"  element={<ResetPassword />} />
-        <Route path="/properties"     element={<Properties />} />
-        <Route path="/projects"        element={<Projects />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/properties" element={<Properties />} />
+        <Route path="/projects" element={<Projects />} />
         <Route path="/properties/:id" element={<PropertyDetail />} />
-        <Route path="/add-property"   element={<Protected><AddProperty /></Protected>} />
+        <Route path="/partner-with-us" element={<PartnerWithUs />} />
+        <Route path="/add-property" element={<Protected><AddProperty /></Protected>} />
         <Route path="/edit-property/:id" element={<Protected><AddProperty /></Protected>} />
-        <Route path="/dashboard"      element={<Protected><Dashboard /></Protected>} />
-        <Route path="/admin"           element={<Protected><AdminProtected><AdminDashboard /></AdminProtected></Protected>} />
-        <Route path="*"               element={<Navigate to="/" replace />} />
+        <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
+        <Route path="/admin" element={<Protected><AdminProtected><AdminDashboard /></AdminProtected></Protected>} />
+        <Route path="/admin/partner-submissions" element={<Protected><AdminProtected><PartnerSubmissionsAdmin /></AdminProtected></Protected>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
       <Footer />
