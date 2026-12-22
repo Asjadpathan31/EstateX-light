@@ -118,6 +118,7 @@ def create_app(test_config=None):
     bcrypt.init_app(app)
 
     from . import models
+    from . import market_intelligence  # Register AIZAD project-intelligence models before migrations.
     from .account_token_maintenance import register_account_action_token_cleanup
     from .uploaded_image_maintenance import register_uploaded_image_cleanup
     register_account_action_token_cleanup(app)
@@ -143,6 +144,7 @@ def create_app(test_config=None):
     app.register_blueprint(report_bp, url_prefix="/api/reports")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
     app.register_blueprint(appointment_bp, url_prefix="/api/appointments")
+    app.register_blueprint(market_intelligence.market_bp, url_prefix="/api/market")
 
     @app.after_request
     def add_security_headers(response):
