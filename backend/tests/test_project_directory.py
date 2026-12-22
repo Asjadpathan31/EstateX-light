@@ -360,9 +360,9 @@ def test_csv_upload_time_does_not_refresh_availability(tmp_path, app, client):
     csv_path = tmp_path / "availability.csv"
     checked_at = datetime.utcnow().isoformat() + "Z"
     csv_path.write_text(
-        "external_id,name,locality,source_url,offer_type,configuration,availability_status,availability_checked_at\\n"
-        "PUNE-OLD-CHECK,Old Check Residency,Baner,https://example.test/old,sale,2 BHK,available,\\n"
-        f"PUNE-VERIFIED,Verified Residency,Wakad,https://example.test/verified,sale,2 BHK,available,{checked_at}\\n",
+        "external_id,name,locality,source_url,offer_type,configuration,availability_status,availability_checked_at\n"
+        "PUNE-OLD-CHECK,Old Check Residency,Baner,https://example.test/old,sale,2 BHK,available,\n"
+        f"PUNE-VERIFIED,Verified Residency,Wakad,https://example.test/verified,sale,2 BHK,available,{checked_at}\n",
         encoding="utf-8",
     )
     with app.app_context():
@@ -393,8 +393,8 @@ def test_csv_upload_time_does_not_refresh_availability(tmp_path, app, client):
 def test_availability_check_timestamp_requires_timezone(tmp_path, app):
     csv_path = tmp_path / "invalid-availability-time.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url,offer_type,availability_status,availability_checked_at\\n"
-        "PUNE-INVALID-TIME,Invalid Time Residency,Baner,https://example.test/time,sale,available,2026-12-22T10:00:00\\n",
+        "external_id,name,locality,source_url,offer_type,availability_status,availability_checked_at\n"
+        "PUNE-INVALID-TIME,Invalid Time Residency,Baner,https://example.test/time,sale,available,2026-12-22T10:00:00\n",
         encoding="utf-8",
     )
     with app.app_context():
