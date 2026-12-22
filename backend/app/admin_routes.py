@@ -5,6 +5,7 @@ from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
 from .project_data_models import ProjectDataSource
 from datetime import datetime
+from urllib.parse import urlparse
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -124,6 +125,54 @@ def list_project_sources():
     return jsonify({"sources": [source.to_dict() for source in sources], "total": len(sources)})
 
 
+@admin_bp.route("/project-sources", methods=["POST"])
+@jwt_required()
+@limiter.limit("20 per minute")
+def register_project_source():
+    admin = _require_admin()
+    if not admin:
+        return jsonify({"message": "Admin access required"}), 403
+    data = request.get_json(silent=True)
+    allowed = {"code", "name", "source_type", "base_url"}
+    if not isinstance(data, dict) or set(data) - allowed:
+        return jsonify({"message": "Provide code, name, source_type, and optional base_url only"}), 400
+    code = data.get("code")
+    name = data.get("name")
+    source_type = data.get("source_type")
+    base_url = data.get("base_url", "")
+    if not all(isinstance(value, str) for value in (code, name, source_type, base_url)):
+        return jsonify({"message": "Source fields must be text"}), 400
+    code, name, source_type, base_url = code.strip().lower(), name.strip(), source_type.strip().lower(), base_url.strip()
+    if not code or len(code) > 80 or not all(ch.isalnum() or ch in "-_" for ch in code):
+        return jsonify({"message": "Code must be 1-80 characters using letters, numbers, hyphens, or underscores"}), 400
+    if not name or len(name) > 160:
+        return jsonify({"message": "Name must be 1-160 characters"}), 400
+    if source_type not in {"maharera", "developer", "owner", "partner", "portal"}:
+        return jsonify({"message": "Invalid source_type"}), 400
+    if base_url:
+        parsed = urlparse(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return jsonify({"message": "base_url must be an absolute http(s) URL"}), 400
+    if ProjectDataSource.query.filter_by(code=code).first():
+        return jsonify({"message": "A source with this code already exists"}), 409
+    source = ProjectDataSource(
+        code=code, name=name, source_type=source_type, base_url=base_url or None,
+        terms_reviewed=False, enabled=False, approval_status="pending",
+    )
+    db.session.add(source)
+    db.session.flush()
+    db.session.add(ModerationAuditLog(
+        actor_id=admin.id, action="project_source_registered",
+        entity_type="project_data_source", entity_id=source.id,
+        before_data=None,
+        after_data=json.dumps({"code": source.code, "source_type": source.source_type,
+                               "approval_status": source.approval_status, "enabled": source.enabled}),
+    ))
+    db.session.commit()
+    return jsonify({"message": "Project data source registered and held for review",
+                    "source": source.to_dict()}), 201
+
+
 @admin_bp.route("/project-sources/<int:source_id>/approval", methods=["PATCH"])
 @jwt_required()
 @limiter.limit("30 per minute")
@@ -149,6 +198,7 @@ def review_project_source(source_id):
         "review_note": source.review_note,
     }
     source.approval_status = status
+    source.enabled = status == "approved"
     source.reviewed_by = admin.id
     source.reviewed_at = datetime.utcnow()
     source.review_note = note.strip() or None
