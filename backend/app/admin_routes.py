@@ -297,6 +297,11 @@ def upload_project_source_csv(source_id):
             handle.write(raw)
             temp_path = handle.name
         result = ingest_projects_csv(temp_path, source.code, dry_run=dry_run)
+        if not dry_run and result.get("run_id"):
+            ingestion_run = db.session.get(ProjectIngestionRun, result["run_id"])
+            if ingestion_run:
+                ingestion_run.file_name = filename[:255]
+                db.session.commit()
     except (ValueError, OSError) as exc:
         return jsonify({"message": str(exc)[:500]}), 400
     finally:
