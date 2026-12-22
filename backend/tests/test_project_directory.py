@@ -456,8 +456,8 @@ def test_project_check_timestamp_requires_timezone(tmp_path, app):
 def test_offer_import_timestamp_is_not_presented_as_availability_verification(tmp_path, app):
     csv_path = tmp_path / "offer-import.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url,offer_type,configuration,availability_status\\n"
-        "PUNE-OFFER-IMPORT,Offer Import Residency,Wakad,https://example.test/offer,sale,2 BHK,available\\n",
+        "external_id,name,locality,source_url,offer_type,configuration,availability_status\n"
+        "PUNE-OFFER-IMPORT,Offer Import Residency,Wakad,https://example.test/offer,sale,2 BHK,available\n",
         encoding="utf-8",
     )
     with app.app_context():
