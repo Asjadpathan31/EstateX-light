@@ -22,6 +22,11 @@ function dateLabel(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? 'Not disclosed' : date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
 }
+function dateTimeLabel(value) {
+  if (!value) return 'Unknown date'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })
+}
 function statusLabel(value) {
   return STATUSES.find(([key]) => key === value)?.[1] || 'Status not confirmed'
 }
@@ -63,6 +68,13 @@ export default function Projects() {
   })
   const [projects, setProjects] = useState([])
   const [stats, setStats] = useState(null)
+  const [appliedFilters, setAppliedFilters] = useState({
+    search: searchParams.get('search') || '',
+    locality: searchParams.get('locality') || '',
+    status: searchParams.get('status') || '',
+    offer_type: searchParams.get('offer_type') || '',
+  })
+  const [retry, setRetry] = useState(0)
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(1)
   const [total, setTotal] = useState(0)
@@ -78,7 +90,7 @@ export default function Projects() {
     setLoading(true)
     setError('')
     const params = new URLSearchParams({ page:String(page), per_page:'9' })
-    Object.entries(filters).forEach(([key, value]) => { if (value.trim()) params.set(key, value.trim()) })
+    Object.entries(appliedFilters).forEach(([key, value]) => { if (value.trim()) params.set(key, value.trim()) })
     API.get('/projects/?' + params.toString())
       .then(response => {
         if (!active) return
@@ -89,18 +101,21 @@ export default function Projects() {
       .catch(() => { if (active) setError('We could not load projects right now. Please try again.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [filters, page])
+  }, [appliedFilters, page, retry])
 
   const updateFilter = (key, value) => setFilters(current => ({ ...current, [key]:value }))
   const applyFilters = event => {
     event.preventDefault()
     setPage(1)
+    setAppliedFilters({ ...filters })
     const next = {}
     Object.entries(filters).forEach(([key, value]) => { if (value.trim()) next[key] = value.trim() })
     setSearchParams(next)
   }
   const clearFilters = () => {
-    setFilters({ search:'', locality:'', status:'', offer_type:'' })
+    const empty = { search:'', locality:'', status:'', offer_type:'' }
+    setFilters(empty)
+    setAppliedFilters(empty)
     setSearchParams({})
     setPage(1)
   }
@@ -136,7 +151,7 @@ export default function Projects() {
           <span style={{ color:'#8694aa', fontSize:'.75rem' }}>Availability checks expire after 7 days</span>
         </div>
 
-        {error && <div role="alert" className="card" style={{ padding:22, borderRadius:14, color:'#b91c1c', marginBottom:18 }}>{error} <button className="btn btn-outline" onClick={()=>setPage(current=>current)} style={{ marginLeft:8, padding:'6px 10px', borderRadius:8 }}><RefreshCw size={13}/> Retry</button></div>}
+        {error && <div role="alert" className="card" style={{ padding:22, borderRadius:14, color:'#b91c1c', marginBottom:18 }}>{error} <button className="btn btn-outline" onClick={()=>setRetry(current=>current+1)} style={{ marginLeft:8, padding:'6px 10px', borderRadius:8 }}><RefreshCw size={13}/> Retry</button></div>}
         {loading ? (
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(270px,1fr))', gap:18 }}>{[1,2,3].map(item=><div key={item} className="card skel" style={{ height:270, borderRadius:18 }}/>)}</div>
         ) : projects.length ? (
@@ -152,12 +167,13 @@ export default function Projects() {
                   <p style={{ color:'#4a5568', fontSize:'.82rem', marginTop:5 }}>{project.developer_name || 'Developer details not provided'}</p>
                   <p style={{ display:'flex', alignItems:'center', gap:5, color:'#8694aa', fontSize:'.78rem', marginTop:12 }}><MapPin size={13}/>{project.locality}, {project.city}</p>
                   <div style={{ display:'flex', flexWrap:'wrap', gap:7, marginTop:14 }}>
-                    {project.rera_number && <span className="badge badge-navy"><ShieldCheck size={11}/> RERA: {project.rera_status === 'registered' ? 'Registered' : project.rera_status === 'not_verified' ? 'Not verified' : project.rera_status}</span>}
+                    {project.rera_number && <span className="badge badge-navy"><ShieldCheck size={11}/> RERA {project.rera_status === 'registered' ? 'Registered' : project.rera_status === 'not_verified' ? 'Not verified' : project.rera_status}</span>}
                     {project.possession_date && <span className="badge badge-navy"><CalendarDays size={11}/> Possession {dateLabel(project.possession_date)}</span>}
+                    {project.rera_number && <span style={{ color:'#8694aa', fontSize:'.72rem', width:'100%' }}>Registration no.: {project.rera_number}</span>}
                   </div>
                   {project.offers?.length ? project.offers.map(offer=><Offer key={offer.id} offer={offer}/>) : <p style={{ color:'#8694aa', fontSize:'.82rem', marginTop:18, borderTop:'1px solid #edf0f5', paddingTop:14 }}>No sale, rental or pre-booking offer has been verified for this project yet.</p>}
                   <div style={{ borderTop:'1px solid #edf0f5', marginTop:16, paddingTop:12, display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
-                    <span style={{ color:'#8694aa', fontSize:'.7rem' }}>Source: {project.source_name || 'Not disclosed'} · checked {dateLabel(project.source_checked_at)}</span>
+                    <span style={{ color:'#8694aa', fontSize:'.7rem' }}>Source: {project.source_name || 'Not disclosed'} · checked {dateTimeLabel(project.source_checked_at)}</span>
                     {project.source_url && <a href={project.source_url} target="_blank" rel="noreferrer" style={{ color:'#9a7625', fontSize:'.75rem', fontWeight:700, textDecoration:'none', display:'inline-flex', alignItems:'center', gap:4 }}>Source <ArrowRight size={12}/></a>}
                   </div>
                 </motion.article>
