@@ -355,3 +355,52 @@ def test_admin_csv_upload_rejects_unapproved_source_and_non_csv(client, app):
         content_type="multipart/form-data",
     )
     assert rejected.status_code == 400
+
+def test_csv_upload_time_does_not_refresh_availability(tmp_path, app, client):
+    csv_path = tmp_path / "availability.csv"
+    checked_at = datetime.utcnow().isoformat() + "Z"
+    csv_path.write_text(
+        "external_id,name,locality,source_url,offer_type,configuration,availability_status,availability_checked_at\\n"
+        "PUNE-OLD-CHECK,Old Check Residency,Baner,https://example.test/old,sale,2 BHK,available,\\n"
+        f"PUNE-VERIFIED,Verified Residency,Wakad,https://example.test/verified,sale,2 BHK,available,{checked_at}\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["offers_created"] == 2
+        old_offer = ProjectOffer.query.join(DevelopmentProject).filter(
+            DevelopmentProject.external_id == "PUNE-OLD-CHECK"
+        ).one()
+        verified_offer = ProjectOffer.query.join(DevelopmentProject).filter(
+            DevelopmentProject.external_id == "PUNE-VERIFIED"
+        ).one()
+        assert old_offer.availability_checked_at is None
+        assert verified_offer.availability_checked_at is not None
+
+    old_response = client.get("/api/projects/?search=Old Check Residency").get_json()
+    old = old_response["projects"][0]["offers"][0]
+    assert old["availability_status"] == "unknown"
+    assert old["reported_availability_status"] == "available"
+    assert old["availability_is_stale"] is True
+
+    verified_response = client.get("/api/projects/?search=Verified Residency").get_json()
+    verified = verified_response["projects"][0]["offers"][0]
+    assert verified["availability_status"] == "available"
+    assert verified["availability_is_stale"] is False
+
+
+def test_availability_check_timestamp_requires_timezone(tmp_path, app):
+    csv_path = tmp_path / "invalid-availability-time.csv"
+    csv_path.write_text(
+        "external_id,name,locality,source_url,offer_type,availability_status,availability_checked_at\\n"
+        "PUNE-INVALID-TIME,Invalid Time Residency,Baner,https://example.test/time,sale,available,2026-12-22T10:00:00\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["status"] == "completed_with_errors"
+        assert any("must be an ISO 8601 timestamp with timezone" in error for error in result["errors"])
+        assert ProjectOffer.query.count() == 0
+
