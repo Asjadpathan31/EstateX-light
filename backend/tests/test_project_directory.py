@@ -102,8 +102,8 @@ def test_stale_availability_is_exposed_as_unknown(client, app):
 def test_invalid_possession_date_does_not_partially_update_project(tmp_path, app):
     csv_path = tmp_path / "invalid-date.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url,project_status,possession_date\\n"
-        "PUNE-EXISTING,Changed Name,Kharadi,https://example.test/p/old,ready,not-a-date\\n",
+        "external_id,name,locality,source_url,project_status,possession_date\n"
+        "PUNE-EXISTING,Changed Name,Kharadi,https://example.test/p/old,ready,not-a-date\n",
         encoding="utf-8",
     )
     with app.app_context():
@@ -125,8 +125,8 @@ def test_invalid_possession_date_does_not_partially_update_project(tmp_path, app
 def test_unreviewed_source_cannot_ingest(tmp_path, app):
     csv_path = tmp_path / "blocked.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url\\n"
-        "PUNE-BLOCKED,Blocked Project,Hadapsar,https://example.test/p/blocked\\n",
+        "external_id,name,locality,source_url\n"
+        "PUNE-BLOCKED,Blocked Project,Hadapsar,https://example.test/p/blocked\n",
         encoding="utf-8",
     )
     with app.app_context():
