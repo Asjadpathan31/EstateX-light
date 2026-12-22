@@ -25,6 +25,8 @@ export default function AdminDashboard() {
   const [sourceUploadBusy, setSourceUploadBusy] = useState(false)
   const [sourceUploadPreview, setSourceUploadPreview] = useState(null)
   const [ingestionRuns, setIngestionRuns] = useState([])
+  const [ingestionPage, setIngestionPage] = useState(1)
+  const [ingestionMeta, setIngestionMeta] = useState({ total: 0, pages: 1 })
   const [ingestionLoading, setIngestionLoading] = useState(true)
 
   const loadReports = useCallback(async () => {
@@ -54,14 +56,15 @@ export default function AdminDashboard() {
   const loadIngestionRuns = useCallback(async () => {
     setIngestionLoading(true)
     try {
-      const response = await API.get('/admin/project-ingestion-runs', { params: { page: 1, per_page: 20 } })
+      const response = await API.get('/admin/project-ingestion-runs', { params: { page: ingestionPage, per_page: 20 } })
       setIngestionRuns(response.data.runs || [])
+      setIngestionMeta({ total: response.data.total || 0, pages: response.data.pages || 1 })
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not load CSV ingestion history')
     } finally {
       setIngestionLoading(false)
     }
-  }, [])
+  }, [ingestionPage])
 
   const loadProjectSources = useCallback(async () => {
     setSourcesLoading(true)
@@ -338,6 +341,11 @@ export default function AdminDashboard() {
               ))}
             </div>
           )}
+          {ingestionMeta.pages > 1 && <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 14 }}>
+            <button disabled={ingestionPage <= 1 || ingestionLoading} onClick={() => setIngestionPage(value => value - 1)} style={button}>Previous</button>
+            <span style={{ color: '#64748b', fontSize: 13 }}>Page {ingestionPage} of {ingestionMeta.pages} · {ingestionMeta.total} imports</span>
+            <button disabled={ingestionPage >= ingestionMeta.pages || ingestionLoading} onClick={() => setIngestionPage(value => value + 1)} style={button}>Next</button>
+          </div>}
         </section>
 
         <section style={{ ...panel, marginTop: 24 }}>
