@@ -208,10 +208,11 @@ def test_admin_can_review_project_sources_with_terms_gate(client, app):
     blocked = client.patch(f"/api/admin/project-sources/{source_id}/approval",
                            headers=headers, json={"status": "approved"})
     assert blocked.status_code == 409
-    with app.app_context():
-        source = db.session.get(ProjectDataSource, source_id)
-        source.terms_reviewed = True
-        db.session.commit()
+    terms_review = client.patch(f"/api/admin/project-sources/{source_id}/terms-review",
+                                 headers=headers, json={"reviewed": True, "note": "Reviewed source terms"})
+    assert terms_review.status_code == 200
+    assert terms_review.get_json()["source"]["terms_reviewed"] is True
+    assert terms_review.get_json()["source"]["enabled"] is False
     approved = client.patch(f"/api/admin/project-sources/{source_id}/approval",
                             headers=headers, json={"status": "approved", "note": "Terms reviewed"})
     assert approved.status_code == 200
