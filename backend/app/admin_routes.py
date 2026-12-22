@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
-from .project_data_models import ProjectDataSource
+from .project_data_models import ProjectDataSource, ProjectIngestionRun
 from .project_data_ingestion import ingest_projects_csv
 from datetime import datetime
 from urllib.parse import urlparse
@@ -126,6 +126,50 @@ def list_project_sources():
         query = query.filter_by(approval_status=status)
     sources = query.order_by(ProjectDataSource.created_at.desc()).limit(200).all()
     return jsonify({"sources": [source.to_dict() for source in sources], "total": len(sources)})
+
+
+@admin_bp.route("/project-ingestion-runs", methods=["GET"])
+@jwt_required()
+@limiter.limit("60 per minute")
+def list_project_ingestion_runs():
+    if not _require_admin():
+        return jsonify({"message": "Admin access required"}), 403
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    per_page = min(max(request.args.get("per_page", 20, type=int) or 20, 1), 100)
+    source_id = request.args.get("source_id", type=int)
+    query = ProjectIngestionRun.query
+    if source_id is not None:
+        query = query.filter_by(source_id=source_id)
+    pagination = query.order_by(ProjectIngestionRun.started_at.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    runs = []
+    for run in pagination.items:
+        try:
+            errors = json.loads(run.errors_json or "[]")
+        except (TypeError, ValueError):
+            errors = []
+        runs.append({
+            "id": run.id,
+            "source_id": run.source_id,
+            "source_name": run.source.name if run.source else None,
+            "file_name": run.file_name,
+            "status": run.status,
+            "rows_seen": run.rows_seen,
+            "projects_created": run.projects_created,
+            "projects_updated": run.projects_updated,
+            "offers_created": run.offers_created,
+            "offers_updated": run.offers_updated,
+            "errors": errors[:20],
+            "started_at": run.started_at.isoformat() + "Z",
+            "finished_at": run.finished_at.isoformat() + "Z" if run.finished_at else None,
+        })
+    return jsonify({
+        "runs": runs,
+        "total": pagination.total,
+        "page": pagination.page,
+        "pages": pagination.pages,
+    })
 
 
 @admin_bp.route("/project-sources", methods=["POST"])
