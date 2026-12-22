@@ -3,6 +3,8 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
+from .project_data_models import ProjectDataSource
+from datetime import datetime
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -104,3 +106,61 @@ def list_audit_logs():
         "page": pagination.page,
         "pages": pagination.pages,
     })
+
+
+@admin_bp.route("/project-sources", methods=["GET"])
+@jwt_required()
+@limiter.limit("60 per minute")
+def list_project_sources():
+    if not _require_admin():
+        return jsonify({"message": "Admin access required"}), 403
+    status = request.args.get("status", "all")
+    if status not in ("all", "pending", "approved", "rejected"):
+        return jsonify({"message": "Invalid approval status"}), 400
+    query = ProjectDataSource.query
+    if status != "all":
+        query = query.filter_by(approval_status=status)
+    sources = query.order_by(ProjectDataSource.created_at.desc()).limit(200).all()
+    return jsonify({"sources": [source.to_dict() for source in sources], "total": len(sources)})
+
+
+@admin_bp.route("/project-sources/<int:source_id>/approval", methods=["PATCH"])
+@jwt_required()
+@limiter.limit("30 per minute")
+def review_project_source(source_id):
+    admin = _require_admin()
+    if not admin:
+        return jsonify({"message": "Admin access required"}), 403
+    source = db.get_or_404(ProjectDataSource, source_id)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) - {"status", "note"}:
+        return jsonify({"message": "Provide status and optional note only"}), 400
+    status = data.get("status")
+    note = data.get("note", "")
+    if status not in ("approved", "rejected"):
+        return jsonify({"message": "Status must be approved or rejected"}), 400
+    if not isinstance(note, str) or len(note) > 500:
+        return jsonify({"message": "Note must be text of at most 500 characters"}), 400
+    if status == "approved" and not source.terms_reviewed:
+        return jsonify({"message": "Data-use terms must be reviewed before approval"}), 409
+    before = {
+        "approval_status": source.approval_status,
+        "reviewed_by": source.reviewed_by,
+        "review_note": source.review_note,
+    }
+    source.approval_status = status
+    source.reviewed_by = admin.id
+    source.reviewed_at = datetime.utcnow()
+    source.review_note = note.strip() or None
+    db.session.add(ModerationAuditLog(
+        actor_id=admin.id, action="project_source_" + status,
+        entity_type="project_data_source", entity_id=source.id,
+        before_data=json.dumps(before),
+        after_data=json.dumps({
+            "approval_status": source.approval_status,
+            "reviewed_by": source.reviewed_by,
+            "review_note": source.review_note,
+        }),
+    ))
+    db.session.commit()
+    return jsonify({"message": "Project data source review saved", "source": source.to_dict()})
