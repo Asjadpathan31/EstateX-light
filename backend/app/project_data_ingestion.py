@@ -1,7 +1,7 @@
 """Validated, repeatable CSV ingestion for licensed AIZAD project data."""
 import csv
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 import click
@@ -39,6 +39,18 @@ def _possession(value, row):
         return date.fromisoformat(value.strip())
     except ValueError:
         raise ValueError(f"row {row}: possession_date must use YYYY-MM-DD")
+
+
+def _availability_checked_at(value, row):
+    if not (value or "").strip():
+        return None
+    try:
+        checked = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        if checked.tzinfo is None:
+            raise ValueError()
+        return checked.astimezone(timezone.utc).replace(tzinfo=None)
+    except ValueError:
+        raise ValueError(f"row {row}: availability_checked_at must be an ISO 8601 timestamp with timezone")
 
 
 def ingest_projects_csv(csv_path, source_code, dry_run=False):
@@ -88,6 +100,7 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                         raise ValueError(f"row {row_no}: price_max cannot be below price_min")
                     # Validate every date before mutating an existing project record.
                     possession_date = _possession(row.get("possession_date"), row_no)
+                    availability_checked_at = _availability_checked_at(row.get("availability_checked_at"), row_no)
                     project = DevelopmentProject.query.filter_by(
                         source_id=source.id, external_id=row["external_id"].strip()
                     ).first()
@@ -126,7 +139,8 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                         offer.availability_status = availability
                         offer.availability_note = (row.get("availability_note") or "").strip() or None
                         offer.source_url, offer.source_checked_at, offer.active = row["source_url"].strip(), now, True
-                        offer.availability_checked_at = now if availability != "unknown" else None
+                        # Upload time is not evidence of when availability was actually checked.
+                        offer.availability_checked_at = availability_checked_at if availability != "unknown" else None
                         counters["offers_created" if offer_created else "offers_updated"] += 1
                 except ValueError as exc:
                     errors.append(str(exc))
