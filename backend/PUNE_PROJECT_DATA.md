@@ -36,7 +36,7 @@ Use `backend/pune_projects_template.csv` as the header template. Required column
 - `external_id`: stable ID from that source.
 - `name`, `locality`, `source_url`.
 
-Optional project fields include RERA number/status, project status, developer, property types and possession date (ISO `YYYY-MM-DD`).
+Optional project fields include RERA number/status, project status, developer, property types and possession date (ISO `YYYY-MM-DD`). To record when project facts were directly checked, provide `project_checked_at` as an ISO 8601 timestamp with an explicit timezone. The CSV upload time is never treated as a project verification time; if omitted on a new record, `source_checked_at` remains null. Re-uploading without a new check preserves the previous evidence timestamp.
 
 Offer fields are optional. Use `offer_type` = `sale`, `rent` or `prebooking`. For sale, use `price_min` / `price_max`; for rent, use `monthly_rent` / `deposit`. `availability_status` must be `available`, `unavailable` or `unknown`. To claim a current availability check, also provide `availability_checked_at` as an ISO 8601 timestamp with an explicit timezone (for example `2026-12-22T10:30:00+05:30`). A CSV upload timestamp is never treated as an availability check. If the timestamp is missing, the API exposes availability as `unknown`.
 
@@ -52,7 +52,7 @@ Dry-run validates and rolls back all changes. Imports are repeatable: the same s
 - A MahaRERA registration record confirms a registration fact only; it does not prove that units are available.
 - Do not infer sale/rental availability from project status, RERA registration, possession date, or a portal's cached search snippet.
 - Set availability to `available` only after a dated, direct check with the developer/owner or an authorised live feed, and include that check time in `availability_checked_at`. Otherwise use `unknown`. An import/upload time does not refresh the seven-day availability window.
-- Preserve the source URL and check timestamps. Availability checks expire after **7 days**: the API returns `availability_status: unknown` and `availability_is_stale: true` for older or missing checks, while retaining `reported_availability_status` for audit context. Refresh inventory before showing it as currently available. The stats endpoint counts only fresh confirmations.
+- Preserve the source URL and check timestamps. Project source-check timestamps are evidence-only and are not advanced by CSV uploads. Availability checks expire after **7 days**: the API returns `availability_status: unknown` and `availability_is_stale: true` for older or missing checks, while retaining `reported_availability_status` for audit context. Refresh inventory before showing it as currently available. The stats endpoint counts only fresh confirmations.
 - Never place personal phone numbers, email addresses or other private contact details in the public project directory.
 - The import command does not crawl the web. Data must be collected from official public sources within their terms, licensed providers, or direct developer/owner/partner submissions. CSV dates and numeric values are validated before a project row is modified, so a malformed row does not partially update an existing project.
 
