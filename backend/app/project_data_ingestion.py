@@ -45,6 +45,10 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
     source = ProjectDataSource.query.filter_by(code=source_code, enabled=True).first()
     if source is None:
         raise ValueError(f"Enabled source '{source_code}' not found")
+    if not source.terms_reviewed:
+        raise ValueError(
+            f"Source '{source_code}' is not approved for ingestion; review its data-use terms first"
+        )
     path = Path(csv_path)
     counters = dict(projects_created=0, projects_updated=0, offers_created=0, offers_updated=0)
     errors, seen = [], 0
