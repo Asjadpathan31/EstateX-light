@@ -60,7 +60,7 @@ class DevelopmentProject(db.Model):
     possession_date = db.Column(db.Date)
     description = db.Column(db.Text)
     source_url = db.Column(db.String(2048), nullable=False)
-    source_checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    source_checked_at = db.Column(db.DateTime)
     active = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -77,7 +77,7 @@ class DevelopmentProject(db.Model):
             "possession_date": self.possession_date.isoformat() if self.possession_date else None,
             "description": self.description, "source_url": self.source_url,
             "source_name": self.source.name if self.source else None,
-            "source_checked_at": self.source_checked_at.isoformat() + "Z",
+            "source_checked_at": self.source_checked_at.isoformat() + "Z" if self.source_checked_at else None,
             "offers": [offer.to_dict() for offer in self.offers if offer.active],
         }
 
