@@ -21,6 +21,9 @@ export default function AdminDashboard() {
   const [sourceBusy, setSourceBusy] = useState(null)
   const [sourceCreateBusy, setSourceCreateBusy] = useState(false)
   const [sourceForm, setSourceForm] = useState({ code: '', name: '', source_type: 'maharera', base_url: '' })
+  const [sourceUploadFile, setSourceUploadFile] = useState(null)
+  const [sourceUploadBusy, setSourceUploadBusy] = useState(false)
+  const [sourceUploadPreview, setSourceUploadPreview] = useState(null)
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -89,6 +92,20 @@ export default function AdminDashboard() {
     }
   }
 
+  const uploadProjectCsv = async (sourceId, dryRun) => {
+    if (!sourceUploadFile) { toast.error('Choose a CSV file first'); return }
+    const formData = new FormData()
+    formData.append('file', sourceUploadFile)
+    formData.append('dry_run', String(dryRun))
+    setSourceUploadBusy(true)
+    try {
+      const response = await API.post('/admin/project-sources/' + sourceId + '/ingest-csv', formData)
+      setSourceUploadPreview(response.data.result)
+      toast.success(dryRun ? 'CSV validation preview ready' : 'CSV ingestion completed')
+      if (!dryRun) { setSourceUploadFile(null); await loadProjectSources(); await loadAuditLogs() }
+    } catch (error) { toast.error(error.response?.data?.message || 'CSV upload failed') }
+    finally { setSourceUploadBusy(false) }
+  }
   const reviewProjectSource = async (sourceId, nextStatus) => {
     setSourceBusy(sourceId)
     try {
@@ -248,6 +265,23 @@ export default function AdminDashboard() {
                       <p style={{ color: source.terms_reviewed ? '#166534' : '#b45309', fontSize: 12, margin: '7px 0 0' }}>Terms reviewed: {source.terms_reviewed ? 'Yes' : 'No'} · Ingestion: {source.enabled ? 'Enabled' : 'Disabled'}</p>
                       {source.review_note && <p style={{ color: '#475569', fontSize: 12, margin: '6px 0 0' }}>Review note: {source.review_note}</p>}
                     </div>
+                    {source.approval_status === 'approved' && source.enabled && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 240 }}>
+                        <input aria-label={'CSV file for ' + source.name} type="file" accept=".csv,text/csv" disabled={sourceUploadBusy} onChange={event => { setSourceUploadFile(event.target.files?.[0] || null); setSourceUploadPreview(null) }} style={{ ...button, maxWidth: 280 }} />
+                        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                          <button disabled={sourceUploadBusy || !sourceUploadFile} onClick={() => uploadProjectCsv(source.id, true)} style={{ ...button, background: '#fffbeb', color: '#92400e', borderColor: '#fde68a' }}>{sourceUploadBusy ? 'Uploading…' : 'Validate CSV'}</button>
+                          <button disabled={sourceUploadBusy || !sourceUploadFile} onClick={() => uploadProjectCsv(source.id, false)} style={{ ...button, background: '#ecfdf5', color: '#166534', borderColor: '#bbf7d0' }}>Import CSV</button>
+                        </div>
+                        {sourceUploadPreview && (
+                          <div style={{ background: '#f8fafc', borderRadius: 9, padding: 10, fontSize: 12, color: '#334155' }}>
+                            <strong>Latest {sourceUploadPreview.status === 'dry_run' ? 'validation' : 'import'} result</strong>
+                            <p style={{ margin: '5px 0' }}>Rows: {sourceUploadPreview.rows_seen} · New projects: {sourceUploadPreview.projects_created} · Updated: {sourceUploadPreview.projects_updated}</p>
+                            <p style={{ margin: '5px 0' }}>New offers: {sourceUploadPreview.offers_created} · Updated offers: {sourceUploadPreview.offers_updated}</p>
+                            {sourceUploadPreview.errors?.length > 0 && <ul style={{ margin: '5px 0 0', paddingLeft: 18 }}>{sourceUploadPreview.errors.slice(0, 8).map((error, index) => <li key={index}>{error}</li>)}</ul>}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {source.approval_status === 'pending' && (
                       <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                         {!source.terms_reviewed && <button disabled={sourceBusy === source.id} onClick={() => markSourceTermsReviewed(source.id)} style={{ ...button, background: '#fffbeb', color: '#92400e', borderColor: '#fde68a' }}>Record terms review</button>}
