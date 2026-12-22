@@ -8,7 +8,7 @@ from app.project_data_models import DevelopmentProject, ProjectDataSource, Proje
 def _source():
     source = ProjectDataSource(
         code="test-source", name="Test source", source_type="partner",
-        base_url="https://example.test/projects",
+        base_url="https://example.test/projects", terms_reviewed=True,
     )
     db.session.add(source)
     db.session.commit()
@@ -120,3 +120,25 @@ def test_invalid_possession_date_does_not_partially_update_project(tmp_path, app
         result = ingest_projects_csv(csv_path, "test-source")
         assert result["status"] == "completed_with_errors"
         assert DevelopmentProject.query.filter_by(external_id="PUNE-EXISTING").one().name == "Original Name"
+
+
+def test_unreviewed_source_cannot_ingest(tmp_path, app):
+    csv_path = tmp_path / "blocked.csv"
+    csv_path.write_text(
+        "external_id,name,locality,source_url\\n"
+        "PUNE-BLOCKED,Blocked Project,Hadapsar,https://example.test/p/blocked\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        db.session.add(ProjectDataSource(
+            code="unreviewed-source", name="Unreviewed source",
+            source_type="portal", base_url="https://example.test",
+            terms_reviewed=False,
+        ))
+        db.session.commit()
+        try:
+            ingest_projects_csv(csv_path, "unreviewed-source")
+            assert False, "unreviewed source should not be ingested"
+        except ValueError as exc:
+            assert "not approved for ingestion" in str(exc)
+        assert DevelopmentProject.query.count() == 0
