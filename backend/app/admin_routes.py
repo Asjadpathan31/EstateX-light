@@ -239,7 +239,7 @@ def upload_project_source_csv(source_id):
         decoded = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         return jsonify({"message": "CSV must use UTF-8 encoding"}), 400
-    if "\\x00" in decoded:
+    if "\x00" in decoded:
         return jsonify({"message": "CSV contains invalid binary data"}), 400
 
     dry_run_value = request.form.get("dry_run", "true").strip().lower()
