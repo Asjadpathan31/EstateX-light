@@ -25,7 +25,7 @@ Run inside `backend/` after applying migrations:
 flask --app run:app register-project-source --code maharera_official --name "MahaRERA project records" --type maharera --url https://maharera.maharashtra.gov.in/
 ```
 
-The `--terms-reviewed` flag is intentionally opt-in. Only set it after confirming the source's terms/licence permit AIZAD to retain and display the data. Registration is not legal approval.
+The `--terms-reviewed` flag is intentionally opt-in. Only set it after confirming the source's terms/licence permit AIZAD to retain and display the data. Registration is not legal approval. **Ingestion is blocked until this flag is set** for the source; this is a workflow guard, not a substitute for legal review.
 
 Other source types: `developer`, `owner`, `partner`, `portal`. Third-party portal data must not be scraped or republished unless AIZAD has permission/licence.
 
