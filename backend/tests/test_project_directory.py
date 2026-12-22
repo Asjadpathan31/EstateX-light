@@ -273,6 +273,32 @@ def test_admin_csv_upload_dry_run_and_ingestion(client, app):
         assert DevelopmentProject.query.filter_by(external_id="PUNE-UPLOAD-01").count() == 1
 
 
+def test_admin_can_view_project_ingestion_history(client, app):
+    from app.models import User
+    from app.project_data_models import ProjectDataSource
+
+    signup = client.post('/api/auth/signup', json={'username': 'History Admin', 'email': 'history-admin@example.com', 'password': 'strong-pass-123'})
+    token = signup.get_json()['access_token']
+    with app.app_context():
+        user = User.query.filter_by(email='history-admin@example.com').one()
+        user.role = 'admin'
+        source = ProjectDataSource(code='history-source', name='History source', source_type='partner', terms_reviewed=True, enabled=True, approval_status='approved')
+        db.session.add(source)
+        db.session.commit()
+        source_id = source.id
+    headers = {'Authorization': f'Bearer {token}'}
+    csv_text = 'external_id,name,locality,source_url\\nPUNE-HISTORY-01,History Residency,Baner,https://example.test/history\\n'
+    imported = client.post(f'/api/admin/project-sources/{source_id}/ingest-csv', headers=headers, data={'file': (BytesIO(csv_text.encode()), 'authorised-projects.csv'), 'dry_run': 'false'}, content_type='multipart/form-data')
+    assert imported.status_code == 200
+    history = client.get('/api/admin/project-ingestion-runs?per_page=10', headers=headers)
+    assert history.status_code == 200
+    body = history.get_json()
+    assert body['total'] == 1
+    assert body['runs'][0]['file_name'] == 'authorised-projects.csv'
+    assert body['runs'][0]['source_id'] == source_id
+    assert body['runs'][0]['projects_created'] == 1
+    assert client.get('/api/admin/project-ingestion-runs').status_code == 401
+
 def test_admin_csv_upload_rejects_unapproved_source_and_non_csv(client, app):
     from app.models import User
     from app.project_data_models import ProjectDataSource
