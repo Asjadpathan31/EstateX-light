@@ -15,8 +15,26 @@ class ProjectDataSource(db.Model):
     base_url = db.Column(db.String(2048))
     terms_reviewed = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     enabled = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    approval_status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending")
+    reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    reviewed_at = db.Column(db.DateTime)
+    review_note = db.Column(db.String(500))
+    reviewer = db.relationship("User", foreign_keys=[reviewed_by])
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id, "code": self.code, "name": self.name,
+            "source_type": self.source_type, "base_url": self.base_url,
+            "terms_reviewed": self.terms_reviewed, "enabled": self.enabled,
+            "approval_status": self.approval_status,
+            "reviewed_by": self.reviewed_by,
+            "reviewed_at": self.reviewed_at.isoformat() + "Z" if self.reviewed_at else None,
+            "review_note": self.review_note,
+            "created_at": self.created_at.isoformat() + "Z",
+            "updated_at": self.updated_at.isoformat() + "Z",
+        }
 
 
 class DevelopmentProject(db.Model):
