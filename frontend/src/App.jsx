@@ -11,6 +11,7 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const Properties = lazy(() => import('./pages/Properties'))
+const Projects = lazy(() => import('./pages/Projects'))
 const PropertyDetail = lazy(() => import('./pages/PropertyDetail'))
 const AddProperty = lazy(() => import('./pages/AddProperty'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -54,6 +55,7 @@ function AppRoutes() {
         <Route path="/verify-email"    element={<VerifyEmail />} />
         <Route path="/reset-password"  element={<ResetPassword />} />
         <Route path="/properties"     element={<Properties />} />
+        <Route path="/projects"        element={<Projects />} />
         <Route path="/properties/:id" element={<PropertyDetail />} />
         <Route path="/add-property"   element={<Protected><AddProperty /></Protected>} />
         <Route path="/edit-property/:id" element={<Protected><AddProperty /></Protected>} />
