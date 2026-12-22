@@ -11,16 +11,14 @@ export default function Footer() {
               <div style={{ width:34,height:34,borderRadius:9,background:'linear-gradient(135deg,#e8c06a,#d4a843)',display:'flex',alignItems:'center',justifyContent:'center' }}>
                 <Building2 size={17} color="#0a1628"/>
               </div>
-              <span className="font-display" style={{ fontSize:'1.3rem',fontWeight:700,color:'#fff' }}>
-                AIZAD
-              </span>
+              <span className="font-display" style={{ fontSize:'1.3rem',fontWeight:700,color:'#fff' }}>AIZAD</span>
             </Link>
             <p style={{ fontSize:'0.85rem',color:'rgba(255,255,255,0.55)',lineHeight:1.7,marginBottom:20,maxWidth:240 }}>
               Explore property listings, compare details, and manage the listings you publish on AIZAD.
             </p>
           </div>
           {[
-            { title:'Explore', links:[['/', 'Home'],['/properties','All Properties'],['/properties?listing_type=sell','Buy Property'],['/properties?listing_type=rent','Rent Property'],['/add-property','List Property']] },
+            { title:'Explore', links:[['/', 'Home'],['/properties','All Properties'],['/projects','New Projects'],['/properties?listing_type=sell','Buy Property'],['/properties?listing_type=rent','Rent Property'],['/add-property','List Property'],['/partner-with-us','Partner with AIZAD']] },
             { title:'Property Types', links:[['/properties?type=apartment','Apartments'],['/properties?type=villa','Villas'],['/properties?type=penthouse','Penthouses'],['/properties?type=commercial','Commercial'],['/properties?type=plot','Plots']] },
           ].map(section => (
             <div key={section.title}>
@@ -42,9 +40,7 @@ export default function Footer() {
             <h4 style={{ fontSize:'0.7rem',fontWeight:700,letterSpacing:'0.2em',textTransform:'uppercase',color:'#d4a843',marginBottom:16 }}>Account</h4>
             <ul style={{ listStyle:'none', display:'flex', flexDirection:'column', gap:9 }}>
               {[['/login','Sign In'],['/register','Create Account'],['/dashboard','Dashboard']].map(([to,label]) => (
-                <li key={to}>
-                  <Link to={to} style={{ fontSize:'0.85rem',color:'rgba(255,255,255,0.55)',textDecoration:'none' }}>{label}</Link>
-                </li>
+                <li key={to}><Link to={to} style={{ fontSize:'0.85rem',color:'rgba(255,255,255,0.55)',textDecoration:'none' }}>{label}</Link></li>
               ))}
             </ul>
           </div>
