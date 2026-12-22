@@ -150,3 +150,42 @@ class ProjectIngestionRun(db.Model):
     started_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     finished_at = db.Column(db.DateTime)
     source = db.relationship("ProjectDataSource")
+
+
+
+class ProjectPartnerSubmission(db.Model):
+    """Private intake record; never appears in the public project directory."""
+    __tablename__ = "project_partner_submissions"
+    id = db.Column(db.Integer, primary_key=True)
+    contact_name = db.Column(db.String(160), nullable=False)
+    organisation = db.Column(db.String(180), nullable=False)
+    email = db.Column(db.String(254), nullable=False, index=True)
+    phone = db.Column(db.String(30))
+    project_name = db.Column(db.String(220), nullable=False)
+    locality = db.Column(db.String(160), nullable=False)
+    rera_number = db.Column(db.String(100))
+    project_url = db.Column(db.String(2048))
+    message = db.Column(db.String(2000))
+    confirms_authority = db.Column(db.Boolean, nullable=False)
+    confirms_data_rights = db.Column(db.Boolean, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending", index=True)
+    review_note = db.Column(db.String(500))
+    reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    reviewed_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    def to_admin_dict(self):
+        return {
+            "id": self.id, "contact_name": self.contact_name,
+            "organisation": self.organisation, "email": self.email,
+            "phone": self.phone, "project_name": self.project_name,
+            "locality": self.locality, "rera_number": self.rera_number,
+            "project_url": self.project_url, "message": self.message,
+            "confirms_authority": self.confirms_authority,
+            "confirms_data_rights": self.confirms_data_rights,
+            "status": self.status, "review_note": self.review_note,
+            "reviewed_by": self.reviewed_by,
+            "reviewed_at": self.reviewed_at.isoformat() + "Z" if self.reviewed_at else None,
+            "created_at": self.created_at.isoformat() + "Z",
+        }
+    
