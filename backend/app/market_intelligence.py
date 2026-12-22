@@ -1,5 +1,6 @@
 """AIZAD Pune project intelligence: provenance-first project and availability records."""
 import hmac
+import math
 import os
 from datetime import datetime, timezone
 
@@ -77,6 +78,13 @@ def _validate(row):
         raise ValueError("source_key, external_id, name, locality, source_name and source_url are required text fields")
     if len(row["source_url"]) > 1000 or not row["source_url"].startswith("https://"):
         raise ValueError("source_url must be an HTTPS URL up to 1,000 characters")
+    if row.get("city", "Pune") != "Pune":
+        raise ValueError("city must be Pune; PCMC and metro localities are stored under the Pune metro umbrella")
+    limits = {"source_key": 80, "external_id": 120, "name": 220, "locality": 140,
+              "source_name": 120, "developer": 180, "rera_number": 80}
+    for key, limit in limits.items():
+        if key in row and len(str(row[key])) > limit:
+            raise ValueError(f"{key} exceeds {limit} characters")
     allowed = {
         "project_status": {"unknown", "registered", "ongoing", "completed", "stalled"},
         "listing_type": {"project", "sale", "rent", "prebooking"},
@@ -88,8 +96,13 @@ def _validate(row):
             raise ValueError(f"{key} must be one of: {', '.join(sorted(values))}")
     for key in ("price_min", "price_max", "monthly_rent_min", "monthly_rent_max"):
         value = row.get(key)
-        if value not in (None, "") and (isinstance(value, bool) or float(value) < 0):
-            raise ValueError(f"{key} must be a non-negative number")
+        if value not in (None, ""):
+            try:
+                number = float(value)
+                if isinstance(value, bool) or not math.isfinite(number) or number < 0:
+                    raise ValueError()
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError(f"{key} must be a finite non-negative number")
 
 
 @market_bp.get("/projects")
