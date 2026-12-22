@@ -414,8 +414,8 @@ def test_future_verification_timestamps_are_rejected(tmp_path, app):
     future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
     csv_path = tmp_path / "future-check.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url,project_checked_at,offer_type,availability_status,availability_checked_at\\n"
-        f"PUNE-FUTURE,Future Check Residency,Baner,https://example.test/future,{future},sale,available,{future}\\n",
+        "external_id,name,locality,source_url,project_checked_at,offer_type,availability_status,availability_checked_at\n"
+        f"PUNE-FUTURE,Future Check Residency,Baner,https://example.test/future,{future},sale,available,{future}\n",
         encoding="utf-8",
     )
     with app.app_context():
