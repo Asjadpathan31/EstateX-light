@@ -15,6 +15,10 @@ export default function AdminDashboard() {
   const [busy, setBusy] = useState(null)
   const [auditLogs, setAuditLogs] = useState([])
   const [auditLoading, setAuditLoading] = useState(true)
+  const [sourceStatus, setSourceStatus] = useState('pending')
+  const [projectSources, setProjectSources] = useState([])
+  const [sourcesLoading, setSourcesLoading] = useState(true)
+  const [sourceBusy, setSourceBusy] = useState(null)
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -40,7 +44,34 @@ export default function AdminDashboard() {
     }
   }, [])
 
+  const loadProjectSources = useCallback(async () => {
+    setSourcesLoading(true)
+    try {
+      const response = await API.get('/admin/project-sources', { params: { status: sourceStatus } })
+      setProjectSources(response.data.sources || [])
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not load project data sources')
+    } finally {
+      setSourcesLoading(false)
+    }
+  }, [sourceStatus])
+
+  const reviewProjectSource = async (sourceId, nextStatus) => {
+    setSourceBusy(sourceId)
+    try {
+      await API.patch(`/admin/project-sources/${sourceId}/approval`, { status: nextStatus })
+      toast.success(nextStatus === 'approved' ? 'Project source approved' : 'Project source rejected')
+      await loadProjectSources()
+      await loadAuditLogs()
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not review project source')
+    } finally {
+      setSourceBusy(null)
+    }
+  }
+
   useEffect(() => { loadReports() }, [loadReports])
+  useEffect(() => { loadProjectSources() }, [loadProjectSources])
   useEffect(() => { loadAuditLogs() }, [loadAuditLogs])
 
   const updateReport = async (id, nextStatus) => {
@@ -134,6 +165,53 @@ export default function AdminDashboard() {
             ))}
           </div>
         )}
+
+        <section style={{ ...panel, marginTop: 24 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+            <div>
+              <h2 style={{ color: '#0a1628', fontSize: 18, margin: 0 }}>Pune project data sources</h2>
+              <p style={{ color: '#64748b', fontSize: 13, margin: '5px 0 0' }}>Approve eligible sources before their project records can enter the public directory.</p>
+            </div>
+            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+              {['pending', 'approved', 'rejected', 'all'].map(value => (
+                <button key={value} onClick={() => setSourceStatus(value)} style={{ ...button, textTransform: 'capitalize', background: sourceStatus === value ? '#0a1628' : '#fff', color: sourceStatus === value ? '#fff' : '#475569', borderColor: sourceStatus === value ? '#0a1628' : '#e4e8f0' }}>{value}</button>
+              ))}
+              <button onClick={loadProjectSources} style={button}><RefreshCw size={14} /> Refresh</button>
+            </div>
+          </div>
+          {sourcesLoading ? <p style={{ color: '#64748b' }}>Loading project sources…</p> : projectSources.length === 0 ? (
+            <div style={{ border: '1px dashed #dbe2ec', borderRadius: 12, padding: 24, textAlign: 'center' }}>
+              <ShieldCheck size={27} color="#94a3b8" style={{ margin: '0 auto 8px' }} />
+              <strong style={{ color: '#334155' }}>No {sourceStatus === 'all' ? '' : sourceStatus + ' '}sources found</strong>
+              <p style={{ color: '#64748b', fontSize: 13, margin: '6px 0 0' }}>Registered data sources will appear here for review.</p>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {projectSources.map(source => (
+                <article key={source.id} style={{ border: '1px solid #e8edf4', borderRadius: 12, padding: 15 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <strong style={{ color: '#0a1628' }}>{source.name}</strong>
+                        <span style={{ background: source.approval_status === 'approved' ? '#ecfdf5' : source.approval_status === 'rejected' ? '#fff1f2' : '#fffbeb', color: source.approval_status === 'approved' ? '#166534' : source.approval_status === 'rejected' ? '#9f1239' : '#92400e', borderRadius: 20, padding: '4px 9px', fontSize: 11, textTransform: 'capitalize', fontWeight: 700 }}>{source.approval_status}</span>
+                      </div>
+                      <p style={{ color: '#64748b', fontSize: 12, margin: '6px 0' }}>Code: {source.code} · Type: {source.source_type}</p>
+                      {source.base_url && <a href={source.base_url} target="_blank" rel="noreferrer" style={{ color: '#9a7625', fontSize: 12, overflowWrap: 'anywhere' }}>{source.base_url}</a>}
+                      <p style={{ color: source.terms_reviewed ? '#166534' : '#b45309', fontSize: 12, margin: '7px 0 0' }}>Terms reviewed: {source.terms_reviewed ? 'Yes' : 'No'} · Ingestion: {source.enabled ? 'Enabled' : 'Disabled'}</p>
+                      {source.review_note && <p style={{ color: '#475569', fontSize: 12, margin: '6px 0 0' }}>Review note: {source.review_note}</p>}
+                    </div>
+                    {source.approval_status === 'pending' && (
+                      <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                        <button disabled={sourceBusy === source.id || !source.terms_reviewed} onClick={() => reviewProjectSource(source.id, 'approved')} style={{ ...button, background: source.terms_reviewed ? '#ecfdf5' : '#f1f5f9', color: source.terms_reviewed ? '#166534' : '#94a3b8', borderColor: '#bbf7d0', cursor: source.terms_reviewed ? 'pointer' : 'not-allowed' }} title={source.terms_reviewed ? 'Approve source' : 'Terms must be reviewed first'}><CheckCircle size={14} /> Approve</button>
+                        <button disabled={sourceBusy === source.id} onClick={() => reviewProjectSource(source.id, 'rejected')} style={{ ...button, background: '#fff1f2', color: '#9f1239', borderColor: '#fecdd3' }}><XCircle size={14} /> Reject</button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
 
         <section style={{ ...panel, marginTop: 24 }}>
           <h2 style={{ color: '#0a1628', fontSize: 18, margin: '0 0 14px' }}>Moderation activity</h2>
