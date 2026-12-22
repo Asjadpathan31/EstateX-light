@@ -24,6 +24,18 @@ Example payload:
 
 The endpoint validates the complete batch before writing. A bad row rejects the whole batch. Re-ingestion of the same `source_key + external_id` updates the existing record.
 
+## Import the curated CSV
+From `backend/`, after applying the migration:
+
+```bash
+python ingest_pune_csv.py data/pune_project_leads.csv
+```
+
+The importer is idempotent on `(source_key, external_id)`: repeat runs update the same project row instead of duplicating it. It stops on the first invalid CSV row and rolls back the transaction.
+
+## API-key setup
+Set `AIZAD_INGEST_API_KEY` in the backend environment (use a long random secret; never commit it). The importer script runs locally and does not require the HTTP API key. For remote ingestion, use the `X-AIZAD-INGEST-KEY` header.
+
 ## Apply migration
 From `backend/`:
 ```bash
