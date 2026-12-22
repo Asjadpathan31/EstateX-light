@@ -104,8 +104,9 @@ def submit_partner_project():
         return jsonify({"message": "Provide a valid email address"}), 400
     if values["project_url"]:
         parsed = urlparse(values["project_url"])
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            return jsonify({"message": "project_url must be an absolute http(s) URL"}), 400
+        if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None):
+            return jsonify({"message": "project_url must be an absolute http(s) URL without embedded credentials"}), 400
 
     if data.get("confirms_authority") is not True or data.get("confirms_data_rights") is not True:
         return jsonify({"message": "You must confirm authority to submit and rights to share the supplied information"}), 400
