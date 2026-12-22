@@ -102,7 +102,7 @@ class ProjectOffer(db.Model):
     availability_note = db.Column(db.String(500))
     source_id = db.Column(db.Integer, db.ForeignKey("project_data_sources.id", ondelete="RESTRICT"), nullable=False)
     source_url = db.Column(db.String(2048), nullable=False)
-    source_checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    source_imported_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     availability_checked_at = db.Column(db.DateTime)
     active = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -130,7 +130,7 @@ class ProjectOffer(db.Model):
             "availability_is_stale": stale,
             "availability_note": self.availability_note,
             "source_url": self.source_url, "source_name": self.source.name if self.source else None,
-            "source_checked_at": self.source_checked_at.isoformat() + "Z",
+            "source_imported_at": self.source_imported_at.isoformat() + "Z",
             "availability_checked_at": self.availability_checked_at.isoformat() + "Z" if self.availability_checked_at else None,
         }
 
