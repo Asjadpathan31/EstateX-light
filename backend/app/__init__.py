@@ -118,6 +118,9 @@ def create_app(test_config=None):
     bcrypt.init_app(app)
 
     from . import models
+    from . import project_data_models  # Register AIZAD project tables with SQLAlchemy metadata
+    from .project_data_ingestion import register_project_ingestion_commands
+    register_project_ingestion_commands(app)
     from .account_token_maintenance import register_account_action_token_cleanup
     from .uploaded_image_maintenance import register_uploaded_image_cleanup
     register_account_action_token_cleanup(app)
@@ -125,6 +128,7 @@ def create_app(test_config=None):
     from .upload_routes import upload_bp
     from .auth import auth
     from .property_routes import property_bp
+    from .project_routes import project_directory_bp
     from .user_routes import user_bp
     from .review_routes import review_bp
     from .inquiry_routes import inquiry_bp
@@ -137,6 +141,7 @@ def create_app(test_config=None):
     app.register_blueprint(auth, url_prefix="/api/auth")
     app.register_blueprint(upload_bp, url_prefix="/api/uploads")
     app.register_blueprint(property_bp, url_prefix="/api/properties")
+    app.register_blueprint(project_directory_bp, url_prefix="/api/projects")
     app.register_blueprint(user_bp, url_prefix="/api/users")
     app.register_blueprint(review_bp, url_prefix="/api/reviews")
     app.register_blueprint(inquiry_bp, url_prefix="/api/inquiries")
