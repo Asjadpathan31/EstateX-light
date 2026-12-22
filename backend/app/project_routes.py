@@ -2,7 +2,9 @@
 from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
-from . import db, limiter\nfrom .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectOffer, ProjectPartnerSubmission\nfrom urllib.parse import urlparse
+from urllib.parse import urlparse
+from . import db, limiter
+from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectOffer, ProjectPartnerSubmission
 
 project_directory_bp = Blueprint("project_directory", __name__)
 
