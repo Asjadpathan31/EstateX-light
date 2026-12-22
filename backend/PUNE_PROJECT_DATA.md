@@ -52,9 +52,9 @@ Dry-run validates and rolls back all changes. Imports are repeatable: the same s
 - A MahaRERA registration record confirms a registration fact only; it does not prove that units are available.
 - Do not infer sale/rental availability from project status, RERA registration, possession date, or a portal's cached search snippet.
 - Set availability to `available` only after a dated, direct check with the developer/owner or an authorised live feed. Otherwise use `unknown`.
-- Preserve the source URL and check timestamps. Refresh stale inventory before showing it as currently available.
+- Preserve the source URL and check timestamps. Availability checks expire after **7 days**: the API returns `availability_status: unknown` and `availability_is_stale: true` for older or missing checks, while retaining `reported_availability_status` for audit context. Refresh inventory before showing it as currently available. The stats endpoint counts only fresh confirmations.
 - Never place personal phone numbers, email addresses or other private contact details in the public project directory.
-- The import command does not crawl the web. Data must be collected from official public sources within their terms, licensed providers, or direct developer/owner/partner submissions.
+- The import command does not crawl the web. Data must be collected from official public sources within their terms, licensed providers, or direct developer/owner/partner submissions. CSV dates and numeric values are validated before a project row is modified, so a malformed row does not partially update an existing project.
 
 ## Current rollout state
 
