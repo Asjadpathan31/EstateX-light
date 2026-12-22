@@ -245,8 +245,8 @@ def test_admin_csv_upload_dry_run_and_ingestion(client, app):
         source_id = source.id
     headers = {"Authorization": f"Bearer {token}"}
     csv_text = (
-        "external_id,name,locality,source_url,project_status\\n"
-        "PUNE-UPLOAD-01,Upload Residency,Wakad,https://example.test/upload,under_construction\\n"
+        "external_id,name,locality,source_url,project_status\n"
+        "PUNE-UPLOAD-01,Upload Residency,Wakad,https://example.test/upload,under_construction\n"
     )
 
     preview = client.post(
@@ -297,7 +297,7 @@ def test_admin_csv_upload_rejects_unapproved_source_and_non_csv(client, app):
     blocked = client.post(
         f"/api/admin/project-sources/{source_id}/ingest-csv",
         headers=headers,
-        data={"file": (BytesIO(b"external_id,name,locality,source_url\\n"), "projects.csv")},
+        data={"file": (BytesIO(b"external_id,name,locality,source_url\n"), "projects.csv")},
         content_type="multipart/form-data",
     )
     assert blocked.status_code == 409
