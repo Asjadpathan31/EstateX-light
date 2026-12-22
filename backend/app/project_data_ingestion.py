@@ -41,7 +41,7 @@ def _possession(value, row):
         raise ValueError(f"row {row}: possession_date must use YYYY-MM-DD")
 
 
-def _availability_checked_at(value, row):
+def _checked_at(value, row, field):
     if not (value or "").strip():
         return None
     try:
@@ -50,7 +50,11 @@ def _availability_checked_at(value, row):
             raise ValueError()
         return checked.astimezone(timezone.utc).replace(tzinfo=None)
     except ValueError:
-        raise ValueError(f"row {row}: availability_checked_at must be an ISO 8601 timestamp with timezone")
+        raise ValueError(f"row {row}: {field} must be an ISO 8601 timestamp with timezone")
+
+
+def _availability_checked_at(value, row):
+    return _checked_at(value, row, "availability_checked_at")
 
 
 def ingest_projects_csv(csv_path, source_code, dry_run=False):
@@ -100,6 +104,7 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                         raise ValueError(f"row {row_no}: price_max cannot be below price_min")
                     # Validate every date before mutating an existing project record.
                     possession_date = _possession(row.get("possession_date"), row_no)
+                    project_checked_at = _checked_at(row.get("project_checked_at"), row_no, "project_checked_at")
                     availability_checked_at = _availability_checked_at(row.get("availability_checked_at"), row_no)
                     project = DevelopmentProject.query.filter_by(
                         source_id=source.id, external_id=row["external_id"].strip()
@@ -119,7 +124,10 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                     project.property_types = (row.get("property_types") or "").strip() or None
                     project.possession_date = possession_date
                     project.description = (row.get("description") or "").strip() or None
-                    project.source_url, project.source_checked_at, project.active = row["source_url"].strip(), now, True
+                    project.source_url, project.active = row["source_url"].strip(), True
+                    # CSV upload time is not evidence that project facts were rechecked.
+                    if project_checked_at is not None:
+                        project.source_checked_at = project_checked_at
                     db.session.flush()
                     counters["projects_created" if created else "projects_updated"] += 1
                     if offer_type:
