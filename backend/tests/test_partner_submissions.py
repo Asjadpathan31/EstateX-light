@@ -1,0 +1,112 @@
+from app import db
+from app.models import User
+from app.project_data_models import DevelopmentProject, ProjectPartnerSubmission
+
+
+def _signup(client, email):
+    response = client.post("/api/auth/signup", json={
+        "username": email.split("@", 1)[0],
+        "email": email,
+        "password": "strong-pass-123",
+    })
+    assert response.status_code == 201
+    return response.get_json()
+
+
+def _payload(**overrides):
+    data = {
+        "contact_name": "Aarav Builder",
+        "organisation": "Example Developments",
+        "email": "partner@example.com",
+        "phone": "+91 9000000000",
+        "project_name": "Example Residency",
+        "locality": "Wakad",
+        "rera_number": "P52100000001",
+        "project_url": "https://example.com/project",
+        "message": "Please contact us for the authorised project information.",
+        "confirms_authority": True,
+        "confirms_data_rights": True,
+    }
+    data.update(overrides)
+    return data
+
+
+def test_partner_submission_is_private_and_pending(client, app):
+    response = client.post("/api/projects/partner-submissions", json=_payload())
+    assert response.status_code == 201
+    body = response.get_json()
+    assert body["status"] == "pending"
+    assert "email" not in body and "phone" not in body
+
+    with app.app_context():
+        submission = ProjectPartnerSubmission.query.one()
+        assert submission.email == "partner@example.com"
+        assert submission.status == "pending"
+        assert DevelopmentProject.query.count() == 0
+
+
+def test_partner_submission_requires_explicit_authority_and_data_rights(client):
+    no_authority = client.post(
+        "/api/projects/partner-submissions",
+        json=_payload(confirms_authority=False),
+    )
+    no_rights = client.post(
+        "/api/projects/partner-submissions",
+        json=_payload(confirms_data_rights=False),
+    )
+    assert no_authority.status_code == 400
+    assert no_rights.status_code == 400
+
+
+def test_partner_submission_validates_fields_and_project_url(client):
+    missing = client.post(
+        "/api/projects/partner-submissions",
+        json=_payload(project_name=" "),
+    )
+    invalid_url = client.post(
+        "/api/projects/partner-submissions",
+        json=_payload(project_url="javascript:alert(1)"),
+    )
+    oversized = client.post(
+        "/api/projects/partner-submissions",
+        json=_payload(message="x" * 2001),
+    )
+    assert missing.status_code == 400
+    assert invalid_url.status_code == 400
+    assert oversized.status_code == 400
+
+
+def test_only_admin_can_review_partner_submissions(client, app):
+    user = _signup(client, "partner-review-admin@example.com")
+    submitted = client.post(
+        "/api/projects/partner-submissions",
+        json=_payload(email="review-partner@example.com"),
+    )
+    submission_id = submitted.get_json()["submission_id"]
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    denied = client.get("/api/admin/partner-submissions", headers=headers)
+    assert denied.status_code == 403
+
+    with app.app_context():
+        admin = User.query.filter_by(email="partner-review-admin@example.com").one()
+        admin.role = "admin"
+        db.session.commit()
+
+    listing = client.get("/api/admin/partner-submissions", headers=headers)
+    assert listing.status_code == 200
+    assert listing.get_json()["total"] == 1
+    assert listing.get_json()["submissions"][0]["email"] == "review-partner@example.com"
+
+    reviewed = client.patch(
+        f"/api/admin/partner-submissions/{submission_id}",
+        headers=headers,
+        json={"status": "reviewed", "note": "Authority documents received; manual verification still required."},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.get_json()["submission"]["status"] == "reviewed"
+
+    with app.app_context():
+        submission = db.session.get(ProjectPartnerSubmission, submission_id)
+        assert submission.status == "reviewed"
+        assert submission.reviewed_by == admin.id
