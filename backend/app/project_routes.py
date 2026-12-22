@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
-from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectOffer
+from . import db, limiter\nfrom .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectOffer, ProjectPartnerSubmission\nfrom urllib.parse import urlparse
 
 project_directory_bp = Blueprint("project_directory", __name__)
 
@@ -62,3 +62,62 @@ def project_stats():
         "availability_confirmed": fresh_confirmed.count(),
         "availability_max_age_days": AVAILABILITY_MAX_AGE_DAYS,
     })
+
+
+
+@project_directory_bp.route("/partner-submissions", methods=["POST"])
+@limiter.limit("5 per hour")
+def submit_partner_project():
+    data = request.get_json(silent=True)
+    allowed = {
+        "contact_name", "organisation", "email", "phone", "project_name",
+        "locality", "rera_number", "project_url", "message",
+        "confirms_authority", "confirms_data_rights",
+    }
+    if not isinstance(data, dict) or set(data) - allowed:
+        return jsonify({"message": "Provide valid partner and project fields only"}), 400
+
+    required = ("contact_name", "organisation", "email", "project_name", "locality")
+    values = {}
+    limits = {
+        "contact_name": 160, "organisation": 180, "email": 254,
+        "phone": 30, "project_name": 220, "locality": 160,
+        "rera_number": 100, "project_url": 2048, "message": 2000,
+    }
+    for field, maximum in limits.items():
+        value = data.get(field, "")
+        if value is None and field not in required:
+            value = ""
+        if not isinstance(value, str):
+            return jsonify({"message": field + " must be text"}), 400
+        value = value.strip()
+        if field in required and not value:
+            return jsonify({"message": field + " is required"}), 400
+        if len(value) > maximum:
+            return jsonify({"message": field + " is too long"}), 400
+        values[field] = value or None
+
+    email = values["email"]
+    if email.count("@") != 1 or any(ch.isspace() for ch in email) or "." not in email.rsplit("@", 1)[1]:
+        return jsonify({"message": "Provide a valid email address"}), 400
+    if values["project_url"]:
+        parsed = urlparse(values["project_url"])
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return jsonify({"message": "project_url must be an absolute http(s) URL"}), 400
+
+    if data.get("confirms_authority") is not True or data.get("confirms_data_rights") is not True:
+        return jsonify({"message": "You must confirm authority to submit and rights to share the supplied information"}), 400
+
+    submission = ProjectPartnerSubmission(
+        **values,
+        confirms_authority=True,
+        confirms_data_rights=True,
+        status="pending",
+    )
+    db.session.add(submission)
+    db.session.commit()
+    return jsonify({
+        "message": "Submission received for AIZAD review. It is not yet published or verified.",
+        "submission_id": submission.id,
+        "status": submission.status,
+    }), 201
