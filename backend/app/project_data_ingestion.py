@@ -146,7 +146,7 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                         offer.monthly_rent, offer.deposit = numbers["monthly_rent"], numbers["deposit"]
                         offer.availability_status = availability
                         offer.availability_note = (row.get("availability_note") or "").strip() or None
-                        offer.source_url, offer.source_checked_at, offer.active = row["source_url"].strip(), now, True
+                        offer.source_url, offer.source_imported_at, offer.active = row["source_url"].strip(), now, True
                         # Upload time is not evidence of when availability was actually checked.
                         offer.availability_checked_at = availability_checked_at if availability != "unknown" else None
                         counters["offers_created" if offer_created else "offers_updated"] += 1
