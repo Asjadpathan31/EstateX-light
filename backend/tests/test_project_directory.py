@@ -9,6 +9,7 @@ def _source():
     source = ProjectDataSource(
         code="test-source", name="Test source", source_type="partner",
         base_url="https://example.test/projects", terms_reviewed=True,
+        approval_status="approved",
     )
     db.session.add(source)
     db.session.commit()
@@ -133,7 +134,7 @@ def test_unreviewed_source_cannot_ingest(tmp_path, app):
         db.session.add(ProjectDataSource(
             code="unreviewed-source", name="Unreviewed source",
             source_type="portal", base_url="https://example.test",
-            terms_reviewed=False,
+            terms_reviewed=False, approval_status="pending",
         ))
         db.session.commit()
         try:
@@ -142,3 +143,42 @@ def test_unreviewed_source_cannot_ingest(tmp_path, app):
         except ValueError as exc:
             assert "not approved for ingestion" in str(exc)
         assert DevelopmentProject.query.count() == 0
+
+
+
+def test_admin_can_review_project_sources_with_terms_gate(client, app):
+    from app.models import User
+    from app.project_data_models import ProjectDataSource
+    admin_signup = client.post("/api/auth/signup", json={
+        "username": "Source Admin", "email": "source-admin@example.com",
+        "password": "strong-pass-123",
+    })
+    token = admin_signup.get_json()["access_token"]
+    with app.app_context():
+        user = User.query.filter_by(email="source-admin@example.com").one()
+        user.role = "admin"
+        source = ProjectDataSource(
+            code="pending-source", name="Pending source", source_type="partner",
+            base_url="https://example.test", terms_reviewed=False,
+        )
+        db.session.add(source)
+        db.session.commit()
+        source_id = source.id
+    headers = {"Authorization": f"Bearer {token}"}
+    pending = client.get("/api/admin/project-sources?status=pending", headers=headers)
+    assert pending.status_code == 200
+    assert pending.get_json()["total"] == 1
+    blocked = client.patch(f"/api/admin/project-sources/{source_id}/approval",
+                           headers=headers, json={"status": "approved"})
+    assert blocked.status_code == 409
+    with app.app_context():
+        source = db.session.get(ProjectDataSource, source_id)
+        source.terms_reviewed = True
+        db.session.commit()
+    approved = client.patch(f"/api/admin/project-sources/{source_id}/approval",
+                            headers=headers, json={"status": "approved", "note": "Terms reviewed"})
+    assert approved.status_code == 200
+    assert approved.get_json()["source"]["approval_status"] == "approved"
+    audit = client.get("/api/admin/audit-logs", headers=headers)
+    assert audit.status_code == 200
+    assert audit.get_json()["logs"][0]["action"] == "project_source_approved"
