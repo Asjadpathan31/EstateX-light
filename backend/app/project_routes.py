@@ -13,7 +13,10 @@ project_directory_bp = Blueprint("project_directory", __name__)
 def list_projects():
     page = max(request.args.get("page", 1, type=int) or 1, 1)
     per_page = min(max(request.args.get("per_page", 12, type=int) or 12, 1), 50)
-    query = DevelopmentProject.query.join(ProjectDataSource).filter(\n        DevelopmentProject.active.is_(True), ProjectDataSource.enabled.is_(True),\n        ProjectDataSource.terms_reviewed.is_(True), ProjectDataSource.approval_status == "approved",\n    )
+    query = DevelopmentProject.query.join(ProjectDataSource).filter(
+        DevelopmentProject.active.is_(True), ProjectDataSource.enabled.is_(True),
+        ProjectDataSource.terms_reviewed.is_(True), ProjectDataSource.approval_status == "approved",
+    )
     locality = request.args.get("locality", "").strip()[:160]
     status = request.args.get("status", "").strip().lower()
     offer_type = request.args.get("offer_type", "").strip().lower()
