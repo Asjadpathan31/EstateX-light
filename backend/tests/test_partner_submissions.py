@@ -143,7 +143,7 @@ def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(cl
 
     response = client.post(
         f"/api/admin/partner-submissions/{submission_id}/notify",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={"Authorization": "Bearer " + user_data["access_token"]},
     )
     assert response.status_code == 200
     with app.app_context():
