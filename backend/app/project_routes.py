@@ -5,6 +5,7 @@ from sqlalchemy import or_
 from urllib.parse import urlparse
 from . import db, limiter
 from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectDataSource, ProjectOffer, ProjectPartnerSubmission
+from .partner_notifications import send_partner_submission_notification
 
 project_directory_bp = Blueprint("project_directory", __name__)
 
@@ -136,6 +137,14 @@ def submit_partner_project():
     )
     db.session.add(submission)
     db.session.commit()
+
+    # Persist the submission first. A mail outage must never lose the partner's data.
+    notification_status, notification_error = send_partner_submission_notification(submission)
+    submission.notification_status = notification_status
+    submission.notification_attempted_at = datetime.utcnow()
+    submission.notification_error = notification_error
+    db.session.commit()
+
     return jsonify({
         "message": "Submission received for AIZAD review. It is not yet published or verified.",
         "submission_id": submission.id,
