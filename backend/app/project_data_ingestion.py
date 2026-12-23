@@ -16,8 +16,11 @@ AVAILABILITY = {"available", "unavailable", "unknown"}
 
 def _url(value, row, field):
     parsed = urlparse(value or "")
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError(f"row {row}: {field} must be an absolute http(s) URL")
+    if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None):
+        raise ValueError(
+            f"row {row}: {field} must be an absolute http(s) URL without embedded credentials"
+        )
 
 
 def _integer(value, row, field):
