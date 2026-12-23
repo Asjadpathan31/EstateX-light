@@ -62,3 +62,38 @@ def test_public_directory_hides_projects_when_source_is_not_approved(client, app
     stats = client.get("/api/projects/stats").get_json()
     assert stats["projects"] == 1
     assert stats["sale_offers"] == 1
+
+
+def test_public_project_does_not_expose_offer_from_unapproved_source(client, app):
+    with app.app_context():
+        approved = _add_source("approved-project-source")
+        unapproved_offer_source = _add_source(
+            "pending-offer-source", approval_status="pending"
+        )
+        project = DevelopmentProject(
+            source_id=approved.id,
+            external_id="PUBLIC-WITH-PRIVATE-OFFER",
+            name="Approved Project",
+            locality="Kharadi",
+            city="Pune",
+            region="Pune Metro",
+            source_url="https://example.test/approved-project",
+            source_checked_at=datetime.utcnow(),
+        )
+        db.session.add(project)
+        db.session.flush()
+        db.session.add(ProjectOffer(
+            project_id=project.id,
+            source_id=unapproved_offer_source.id,
+            offer_type="sale",
+            configuration="3 BHK",
+            availability_status="unknown",
+            source_url="https://example.test/unapproved-offer",
+        ))
+        db.session.commit()
+
+    response = client.get("/api/projects/")
+    assert response.status_code == 200
+    project_data = response.get_json()["projects"][0]
+    assert project_data["name"] == "Approved Project"
+    assert project_data["offers"] == []
