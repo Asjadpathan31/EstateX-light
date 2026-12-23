@@ -24,7 +24,7 @@ def list_projects():
     if locality:
         query = query.filter(DevelopmentProject.locality.ilike(f"%{locality}%"))
     if status in {"under_construction", "ready", "new_launch", "pre_launch", "completed", "unknown"}:
-        query = query.filter_by(project_status=status)
+        query = query.filter(DevelopmentProject.project_status == status)
     if search:
         term = f"%{search}%"
         query = query.filter(or_(
