@@ -97,3 +97,5 @@ def test_public_project_does_not_expose_offer_from_unapproved_source(client, app
     project_data = response.get_json()["projects"][0]
     assert project_data["name"] == "Approved Project"
     assert project_data["offers"] == []
+    stats = client.get("/api/projects/stats").get_json()
+    assert stats["sale_offers"] == 0
