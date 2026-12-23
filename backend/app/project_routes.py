@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
 from urllib.parse import urlparse
 from . import db, limiter
-from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectOffer, ProjectPartnerSubmission
+from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectDataSource, ProjectOffer, ProjectPartnerSubmission
 
 project_directory_bp = Blueprint("project_directory", __name__)
 
@@ -13,7 +13,7 @@ project_directory_bp = Blueprint("project_directory", __name__)
 def list_projects():
     page = max(request.args.get("page", 1, type=int) or 1, 1)
     per_page = min(max(request.args.get("per_page", 12, type=int) or 12, 1), 50)
-    query = DevelopmentProject.query.filter_by(active=True)
+    query = DevelopmentProject.query.join(ProjectDataSource).filter(\n        DevelopmentProject.active.is_(True), ProjectDataSource.enabled.is_(True),\n        ProjectDataSource.terms_reviewed.is_(True), ProjectDataSource.approval_status == "approved",\n    )
     locality = request.args.get("locality", "").strip()[:160]
     status = request.args.get("status", "").strip().lower()
     offer_type = request.args.get("offer_type", "").strip().lower()
