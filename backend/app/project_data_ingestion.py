@@ -12,6 +12,14 @@ PROJECT_STATUSES = {"under_construction", "ready", "new_launch", "pre_launch", "
 RERA_STATUSES = {"registered", "not_applicable", "not_verified", "unknown"}
 OFFER_TYPES = {"sale", "rent", "prebooking"}
 AVAILABILITY = {"available", "unavailable", "unknown"}
+MAX_CSV_BYTES = 2 * 1024 * 1024
+MAX_CSV_ROWS = 10000
+TEXT_LIMITS = {
+    "external_id": 160, "name": 220, "locality": 160, "source_url": 2048,
+    "developer_name": 220, "rera_number": 100, "city": 100, "region": 80,
+    "address": 500, "property_types": 300, "description": 5000,
+    "configuration": 80, "availability_note": 500,
+}
 
 
 def _url(value, row, field):
@@ -23,16 +31,16 @@ def _url(value, row, field):
         )
 
 
-def _integer(value, row, field):
+def _integer(value, row, field, maximum=9223372036854775807):
     if not (value or "").strip():
         return None
     try:
         number = int(value)
-        if number < 0:
+        if number < 0 or number > maximum:
             raise ValueError()
         return number
     except ValueError:
-        raise ValueError(f"row {row}: {field} must be a non-negative integer")
+        raise ValueError(f"row {row}: {field} must be a non-negative integer within the supported range")
 
 
 def _possession(value, row):
@@ -73,6 +81,8 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
             f"Source '{source_code}' is not approved for ingestion; complete the terms review and admin approval first"
         )
     path = Path(csv_path)
+    if path.stat().st_size > MAX_CSV_BYTES:
+        raise ValueError("CSV must not exceed 2 MB")
     counters = dict(projects_created=0, projects_updated=0, offers_created=0, offers_updated=0)
     errors, seen = [], 0
     run = ProjectIngestionRun(source_id=source.id, file_name=path.name, status="running")
@@ -88,7 +98,13 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                 raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
             for row_no, row in enumerate(reader, start=2):
                 seen += 1
+                if seen > MAX_CSV_ROWS:
+                    raise ValueError("CSV must not contain more than 10,000 data rows")
                 try:
+                    for field, maximum in TEXT_LIMITS.items():
+                        value = row.get(field) or ""
+                        if len(value) > maximum:
+                            raise ValueError(f"row {row_no}: {field} exceeds {maximum} characters")
                     for field in required:
                         if not (row.get(field) or "").strip():
                             raise ValueError(f"row {row_no}: {field} is required")
@@ -105,8 +121,13 @@ def ingest_projects_csv(csv_path, source_code, dry_run=False):
                         raise ValueError(f"row {row_no}: invalid offer_type")
                     if availability not in AVAILABILITY:
                         raise ValueError(f"row {row_no}: invalid availability_status")
-                    numbers = {key: _integer(row.get(key), row_no, key) for key in
-                               ("area_sqft", "price_min", "price_max", "monthly_rent", "deposit")}
+                    numbers = {
+                        key: _integer(
+                            row.get(key), row_no, key,
+                            maximum=2147483647 if key in {"area_sqft", "monthly_rent", "deposit"} else 9223372036854775807,
+                        )
+                        for key in ("area_sqft", "price_min", "price_max", "monthly_rent", "deposit")
+                    }
                     if numbers["price_min"] is not None and numbers["price_max"] is not None and numbers["price_max"] < numbers["price_min"]:
                         raise ValueError(f"row {row_no}: price_max cannot be below price_min")
                     # Validate every date before mutating an existing project record.
