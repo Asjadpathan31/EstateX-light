@@ -65,11 +65,11 @@ def project_stats():
     )
     return jsonify({
         "projects": projects.count(),
-        "under_construction": projects.filter_by(project_status="under_construction").count(),
+        "under_construction": projects.filter(DevelopmentProject.project_status == "under_construction").count(),
         "new_launches": projects.filter(DevelopmentProject.project_status.in_(["new_launch", "pre_launch"])).count(),
-        "sale_offers": offers.filter_by(offer_type="sale").count(),
-        "rental_offers": offers.filter_by(offer_type="rent").count(),
-        "prebooking_offers": offers.filter_by(offer_type="prebooking").count(),
+        "sale_offers": offers.filter(ProjectOffer.offer_type == "sale").count(),
+        "rental_offers": offers.filter(ProjectOffer.offer_type == "rent").count(),
+        "prebooking_offers": offers.filter(ProjectOffer.offer_type == "prebooking").count(),
         "availability_confirmed": fresh_confirmed.count(),
         "availability_max_age_days": AVAILABILITY_MAX_AGE_DAYS,
     })
