@@ -45,6 +45,20 @@ export default function PartnerSubmissionsAdmin() {
     }
   }
 
+  const retryNotification = async id => {
+    setBusy(id)
+    try {
+      await API.post('/admin/partner-submissions/' + id + '/notify')
+      toast.success('Partner alert email sent')
+      await load()
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not send partner alert')
+      await load()
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const chooseStatus = value => { setStatus(value); setPage(1) }
 
   return (
@@ -89,6 +103,10 @@ export default function PartnerSubmissionsAdmin() {
                   <div><p style={label}>Submitted</p><p style={{ color: '#334155', fontSize: 13, marginTop: 5 }}>{item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : 'Unknown'}</p></div>
                 </div>
                 {item.project_url && <a href={item.project_url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#9a7625', fontSize: 13, marginTop: 12, overflowWrap: 'anywhere' }}>Official project URL <ExternalLink size={13}/></a>}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', marginTop: 12, fontSize: 12, color: '#64748b' }}>
+                  <span>Admin email alert: <strong style={{ color: item.notification_status === 'sent' ? '#15803d' : '#b45309' }}>{item.notification_status || 'unknown'}</strong></span>
+                  {item.notification_status !== 'sent' && <button disabled={busy === item.id} onClick={() => retryNotification(item.id)} style={{ ...button, padding: '6px 9px', fontSize: 11 }}>{busy === item.id ? 'Sending…' : 'Retry alert email'}</button>}
+                </div>
                 {item.message && <p style={{ color: '#475569', background: '#f8fafc', borderRadius: 10, padding: 12, fontSize: 13, lineHeight: 1.6, marginTop: 14, whiteSpace: 'pre-wrap' }}>{item.message}</p>}
                 <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginTop: 14, flexWrap: 'wrap', color: '#64748b', fontSize: 12 }}>
                   <ShieldCheck size={15} color="#15803d"/> Submitter confirmed authority and data-sharing rights. This is a self-declaration, not independent verification.
