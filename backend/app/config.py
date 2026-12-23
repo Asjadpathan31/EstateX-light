@@ -40,6 +40,7 @@ class Config:
     MAIL_DEFAULT_SENDER = os.getenv("MAIL_DEFAULT_SENDER")
     MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"
     MAIL_TIMEOUT = int(os.getenv("MAIL_TIMEOUT", "10"))
+    AIZAD_PARTNER_NOTIFY_EMAIL = os.getenv("AIZAD_PARTNER_NOTIFY_EMAIL")
     FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")
 
     # Cloudinary is optional in local development; the upload API returns 503
