@@ -198,8 +198,11 @@ def register_project_source():
         return jsonify({"message": "Invalid source_type"}), 400
     if base_url:
         parsed = urlparse(base_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            return jsonify({"message": "base_url must be an absolute http(s) URL"}), 400
+        if (len(base_url) > 2048 or parsed.scheme not in {"http", "https"}
+                or not parsed.hostname or parsed.username is not None or parsed.password is not None):
+            return jsonify({
+                "message": "base_url must be an absolute http(s) URL up to 2,048 characters without embedded credentials"
+            }), 400
     if ProjectDataSource.query.filter_by(code=code).first():
         return jsonify({"message": "A source with this code already exists"}), 409
     source = ProjectDataSource(
