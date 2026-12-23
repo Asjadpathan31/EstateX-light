@@ -7,6 +7,7 @@ from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
 from .project_data_models import ProjectDataSource, ProjectIngestionRun, ProjectPartnerSubmission
 from .project_data_ingestion import ingest_projects_csv
+from .partner_notifications import send_partner_submission_notification
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -395,6 +396,27 @@ def list_partner_submissions():
         "submissions": [item.to_admin_dict() for item in result.items],
         "total": result.total, "page": result.page, "pages": result.pages,
     })
+
+
+@admin_bp.route("/partner-submissions/<int:submission_id>/notify", methods=["POST"])
+@jwt_required()
+@limiter.limit("10 per minute")
+def retry_partner_submission_notification(submission_id):
+    if not _require_admin():
+        return jsonify({"message": "Admin access required"}), 403
+    submission = db.get_or_404(ProjectPartnerSubmission, submission_id)
+    if submission.notification_status == "sent":
+        return jsonify({"message": "Notification was already sent"}), 409
+    status, error = send_partner_submission_notification(submission)
+    submission.notification_status = status
+    submission.notification_attempted_at = datetime.utcnow()
+    submission.notification_error = error
+    db.session.commit()
+    if status == "failed":
+        return jsonify({"message": "Notification delivery failed; submission remains saved"}), 502
+    if status == "disabled":
+        return jsonify({"message": "Notification recipient is not configured"}), 503
+    return jsonify({"message": "Partner submission notification sent", "notification_status": status})
 
 
 @admin_bp.route("/partner-submissions/<int:submission_id>", methods=["PATCH"])
