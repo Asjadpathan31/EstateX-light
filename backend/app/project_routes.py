@@ -35,7 +35,9 @@ def list_projects():
         ))
     if offer_type in {"sale", "rent", "prebooking"}:
         query = query.join(ProjectOffer).filter(
-            ProjectOffer.active.is_(True), ProjectOffer.offer_type == offer_type
+            ProjectOffer.active.is_(True),
+            ProjectOffer.source_id == DevelopmentProject.source_id,
+            ProjectOffer.offer_type == offer_type
         ).distinct()
     result = query.order_by(DevelopmentProject.updated_at.desc()).paginate(
         page=page, per_page=per_page, error_out=False
