@@ -56,7 +56,7 @@ def create_app(test_config=None):
     if os.getenv("RENDER", "").lower() == "true" and not test_config:
         required = (
             "SECRET_KEY", "JWT_SECRET_KEY", "DATABASE_URL", "FRONTEND_BASE_URL", "FRONTEND_ORIGINS",
-            "MAIL_SERVER", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_DEFAULT_SENDER",
+            "MAIL_SERVER", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_DEFAULT_SENDER", "AIZAD_PARTNER_NOTIFY_EMAIL",
         )
         missing = [key for key in required if not os.getenv(key)]
         if missing:
