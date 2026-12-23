@@ -498,8 +498,8 @@ def test_offer_import_timestamp_is_not_presented_as_availability_verification(tm
 def test_csv_ingestion_rejects_source_urls_with_embedded_credentials(tmp_path, app):
     csv_path = tmp_path / "credential-url.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url\\n"
-        "PUNE-CREDENTIAL,Credential Project,Baner,https://user:secret@example.test/project\\n",
+        "external_id,name,locality,source_url\n"
+        "PUNE-CREDENTIAL,Credential Project,Baner,https://user:secret@example.test/project\n",
         encoding="utf-8",
     )
     with app.app_context():
