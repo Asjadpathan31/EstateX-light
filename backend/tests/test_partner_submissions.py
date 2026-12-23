@@ -134,20 +134,12 @@ def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(cl
         assert submission is not None
         assert submission.notification_status == "failed"
         assert submission.notification_error == "SMTP temporarily unavailable"
-        user = User.query.filter_by(email="partner-notify-admin@example.com").first()
-        if user is None:
-            user_data = None
-        else:
-            user_data = {"id": user.id}
-    if user_data is None:
-        user_data = _signup(client, "partner-notify-admin@example.com")
-        with app.app_context():
-            admin = User.query.filter_by(email="partner-notify-admin@example.com").one()
-            admin.role = "admin"
-            db.session.commit()
-        token = user_data["access_token"]
-    else:
-        raise AssertionError("Unexpected pre-existing notification test admin")
+
+    user_data = _signup(client, "partner-notify-admin@example.com")
+    with app.app_context():
+        admin = User.query.filter_by(email="partner-notify-admin@example.com").one()
+        admin.role = "admin"
+        db.session.commit()
 
     response = client.post(
         f"/api/admin/partner-submissions/{submission_id}/notify",
