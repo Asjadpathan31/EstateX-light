@@ -46,8 +46,14 @@ def list_projects():
 
 @project_directory_bp.route("/stats", methods=["GET"])
 def project_stats():
-    projects = DevelopmentProject.query.filter_by(active=True)
-    offers = ProjectOffer.query.filter_by(active=True)
+    projects = DevelopmentProject.query.join(ProjectDataSource).filter(
+        DevelopmentProject.active.is_(True), ProjectDataSource.enabled.is_(True),
+        ProjectDataSource.terms_reviewed.is_(True), ProjectDataSource.approval_status == "approved",
+    )
+    offers = ProjectOffer.query.join(ProjectDataSource, ProjectOffer.source_id == ProjectDataSource.id).filter(
+        ProjectOffer.active.is_(True), ProjectDataSource.enabled.is_(True),
+        ProjectDataSource.terms_reviewed.is_(True), ProjectDataSource.approval_status == "approved",
+    )
     fresh_after = datetime.utcnow() - timedelta(days=AVAILABILITY_MAX_AGE_DAYS)
     fresh_confirmed = offers.filter(
         ProjectOffer.availability_status.in_(["available", "unavailable"]),
