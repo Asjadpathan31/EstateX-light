@@ -1,0 +1,86 @@
+# AIZAD production database migration runbook
+
+This runbook is for validating the existing EstateX/AIZAD database before production rollout. It does not authorise running migrations against production.
+
+## Safety rules
+
+- Never test migrations against the only copy of a database.
+- Never run `flask db stamp` to bypass missing or unverified migrations.
+- Never run `flask db downgrade` against production as a rollback strategy.
+- Take a verified backup and confirm that it can be restored before any upgrade.
+- Use a staging database with the same PostgreSQL major version, extensions, collation and relevant schema/data shape as production.
+- Keep credentials in the deployment secret manager; do not place them in this repository, logs, screenshots or support messages.
+
+## 1. Record the source database state
+
+On a read-only connection to the source database, record:
+
+- PostgreSQL server version and database encoding.
+- Current Alembic revision from `alembic_version`.
+- Table names, row counts for business-critical tables, and existing indexes/constraints.
+- Whether any tables or columns overlap with migrations 0014–0018.
+- Whether any manually applied schema changes exist outside Alembic.
+
+Do not assume that a database is at the expected revision based only on application version.
+
+## 2. Create and verify a restorable copy
+
+1. Take a consistent database backup using the organisation's approved PostgreSQL backup process.
+2. Restore it into an isolated staging database.
+3. Confirm the restored database opens and key table row counts match the source snapshot.
+4. Preserve the untouched backup until migration validation is signed off.
+
+Example commands (adapt host, database and secure authentication to the environment):
+
+```bash
+pg_dump --format=custom --no-owner --file=aizad-pre-migration.dump "$SOURCE_DATABASE_URL"
+createdb aizad_migration_staging
+pg_restore --no-owner --dbname=aizad_migration_staging aizad-pre-migration.dump
+```
+
+Do not put real database URLs or passwords in shell history or shared logs.
+
+## 3. Validate Alembic state on staging
+
+From the backend directory and with the staging database URL supplied through a secure environment variable:
+
+```bash
+flask --app run:app db current
+flask --app run:app db history
+flask --app run:app db upgrade
+flask --app run:app db current
+```
+
+The final revision must be the repository head. Stop if the source revision is unknown, the migration graph is branched unexpectedly, or any migration reports an error. Do not use `stamp` to force the revision.
+
+## 4. Verify data and schema after upgrade
+
+Compare pre-upgrade and post-upgrade snapshots:
+
+- Existing users, properties, inquiries, appointments, moderation records and uploaded-asset metadata retain their expected row counts and key relationships.
+- New project directory tables exist: `project_data_sources`, `development_projects`, `project_offers`, `project_ingestion_runs`.
+- Partner intake table exists: `project_partner_submissions`.
+- `development_projects.source_checked_at` is nullable.
+- `project_offers.source_imported_at` exists and the old `source_checked_at` offer column is absent.
+- Project-source review foreign key points to `users.id` with the intended delete behaviour.
+- Partner-submission indexes and foreign key exist.
+- No unexpected nulls, duplicate keys, orphaned rows or failed constraints are introduced.
+
+Run the backend test suite against both SQLite and PostgreSQL after the schema upgrade. Exercise login, property listing, inquiry creation, admin moderation and partner submission/review using staging-only test accounts.
+
+## 5. Production change approval
+
+Only schedule production migration after all of the following are true:
+
+- A staging restore and migration completed successfully from a representative production backup.
+- Row-count and relationship checks are reviewed and recorded.
+- CI is green for the exact commit intended for deployment.
+- A tested restore procedure and named operator are available.
+- Maintenance/rollback communications are prepared.
+- Application release and database migration order are documented.
+
+Run the migration once through the approved release process. Monitor application errors and database health. If the migration fails, stop deployment and restore using the approved recovery plan; do not improvise schema downgrades.
+
+## Current AIZAD status
+
+This runbook is documentation only. It does not mean a production database has been provisioned, backed up, restored, migrated or tested. Migrations 0014–0018 still require validation against a sanitised, representative existing-database copy before production use.
