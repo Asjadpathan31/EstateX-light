@@ -181,6 +181,18 @@ def test_admin_can_register_project_source_disabled_until_approved(client, app):
     })
     assert invalid_url.status_code == 400
 
+    credential_url = client.post("/api/admin/project-sources", headers=headers, json={
+        "code": "credential-url", "name": "Credential URL", "source_type": "partner",
+        "base_url": "https://user:secret@example.test/projects",
+    })
+    assert credential_url.status_code == 400
+
+    oversized_url = client.post("/api/admin/project-sources", headers=headers, json={
+        "code": "oversized-url", "name": "Oversized URL", "source_type": "partner",
+        "base_url": "https://example.test/" + "a" * 2050,
+    })
+    assert oversized_url.status_code == 400
+
 
 
 
