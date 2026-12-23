@@ -527,9 +527,9 @@ def test_csv_ingestion_rejects_source_urls_with_embedded_credentials(tmp_path, a
 def test_csv_ingestion_continues_after_invalid_row_and_imports_later_valid_row(tmp_path, app):
     csv_path = tmp_path / "partial-recovery.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url,project_status\\n"
-        "PUNE-BAD,,Baner,https://example.test/bad,ready\\n"
-        "PUNE-GOOD,Good Residency,Wakad,https://example.test/good,under_construction\\n",
+        "external_id,name,locality,source_url,project_status\n"
+        "PUNE-BAD,,Baner,https://example.test/bad,ready\n"
+        "PUNE-GOOD,Good Residency,Wakad,https://example.test/good,under_construction\n",
         encoding="utf-8",
     )
     with app.app_context():
@@ -548,9 +548,9 @@ def test_csv_ingestion_continues_after_invalid_row_and_imports_later_valid_row(t
 def test_duplicate_project_and_offer_rows_in_one_csv_update_one_record(tmp_path, app):
     csv_path = tmp_path / "duplicate-rows.csv"
     csv_path.write_text(
-        "external_id,name,locality,source_url,offer_type,configuration,price_min,price_max\\n"
-        "PUNE-DUP,First Name,Baner,https://example.test/first,sale,2 BHK,7000000,8000000\\n"
-        "PUNE-DUP,Updated Name,Kharadi,https://example.test/updated,sale,2 BHK,7500000,8500000\\n",
+        "external_id,name,locality,source_url,offer_type,configuration,price_min,price_max\n"
+        "PUNE-DUP,First Name,Baner,https://example.test/first,sale,2 BHK,7000000,8000000\n"
+        "PUNE-DUP,Updated Name,Kharadi,https://example.test/updated,sale,2 BHK,7500000,8500000\n",
         encoding="utf-8",
     )
     with app.app_context():
