@@ -78,7 +78,13 @@ class DevelopmentProject(db.Model):
             "description": self.description, "source_url": self.source_url,
             "source_name": self.source.name if self.source else None,
             "source_checked_at": self.source_checked_at.isoformat() + "Z" if self.source_checked_at else None,
-            "offers": [\n                offer.to_dict() for offer in self.offers\n                if offer.active and offer.source_id == self.source_id\n                and offer.source and offer.source.enabled\n                and offer.source.terms_reviewed\n                and offer.source.approval_status == "approved"\n            ],
+            "offers": [
+                offer.to_dict() for offer in self.offers
+                if offer.active and offer.source_id == self.source_id
+                and offer.source and offer.source.enabled
+                and offer.source.terms_reviewed
+                and offer.source.approval_status == "approved"
+            ],
         }
 
 
