@@ -79,3 +79,14 @@ Admin review:
 - Before importing anything, staff must independently verify the submitter's identity/authority, obtain any required written data and media permissions, check RERA facts against the official record, and create/review an approved source. Only then can a separate CSV dry-run/import be performed.
 
 Frontend entry points: public form at `/partner-with-us`; admin review queue at `/admin/partner-submissions` (admin role required). The public form is linked from the site navigation and footer. No document upload is enabled in this first intake version. Partners should not send identity documents, title deeds or other sensitive personal documents through this form; request only the minimum evidence needed through an approved secure channel.
+
+
+## Partner submission email alerts
+
+Partner submissions are committed to the database before an admin email alert is attempted. Configure
+`AIZAD_PARTNER_NOTIFY_EMAIL` to the private admin mailbox; production startup requires this setting.
+Alerts use the existing SMTP configuration and include only the submission ID, organisation, project
+name and locality (not personal contact details or uploaded documents). Delivery state is stored as
+`pending`, `sent`, `failed` or `disabled` on the private submission record. Admins can retry a
+failed or disabled alert from the Partner Submissions queue. A mail delivery failure never deletes
+or rejects the saved submission.
