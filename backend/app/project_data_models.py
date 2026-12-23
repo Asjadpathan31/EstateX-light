@@ -175,6 +175,9 @@ class ProjectPartnerSubmission(db.Model):
     confirms_authority = db.Column(db.Boolean, nullable=False)
     confirms_data_rights = db.Column(db.Boolean, nullable=False)
     status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending", index=True)
+    notification_status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending")
+    notification_attempted_at = db.Column(db.DateTime)
+    notification_error = db.Column(db.String(300))
     review_note = db.Column(db.String(500))
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at = db.Column(db.DateTime)
@@ -190,6 +193,9 @@ class ProjectPartnerSubmission(db.Model):
             "confirms_authority": self.confirms_authority,
             "confirms_data_rights": self.confirms_data_rights,
             "status": self.status, "review_note": self.review_note,
+            "notification_status": self.notification_status,
+            "notification_attempted_at": self.notification_attempted_at.isoformat() + "Z" if self.notification_attempted_at else None,
+            "notification_error": self.notification_error,
             "reviewed_by": self.reviewed_by,
             "reviewed_at": self.reviewed_at.isoformat() + "Z" if self.reviewed_at else None,
             "created_at": self.created_at.isoformat() + "Z",
