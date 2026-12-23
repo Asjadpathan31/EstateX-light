@@ -588,8 +588,8 @@ def test_csv_ingestion_rejects_overlong_project_fields_without_partial_write(tmp
     csv_path = tmp_path / "overlong-name.csv"
     long_name = "X" * 221
     csv_path.write_text(
-        "external_id,name,locality,source_url\\n"
-        f"PUNE-LONG,{long_name},Baner,https://example.test/long\\n",
+        "external_id,name,locality,source_url\n"
+        f"PUNE-LONG,{long_name},Baner,https://example.test/long\n",
         encoding="utf-8",
     )
     with app.app_context():
