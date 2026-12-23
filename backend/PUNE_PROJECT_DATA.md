@@ -45,7 +45,7 @@ flask --app run:app ingest-projects-csv pune_projects.csv --source maharera_offi
 flask --app run:app ingest-projects-csv pune_projects.csv --source maharera_official
 ```
 
-Dry-run validates and rolls back all changes. Imports are repeatable: the same source/external ID updates the project, and source/project/type/configuration identifies an offer.
+Dry-run validates and rolls back all changes. Imports are repeatable: the same source/external ID updates the project, and source/project/type/configuration identifies an offer. CSV ingestion is capped at 2 MB and 10,000 data rows; text columns and numeric values are checked against database field limits before a row is written.
 
 ## Trust and freshness rules
 
