@@ -493,3 +493,19 @@ def test_offer_import_timestamp_is_not_presented_as_availability_verification(tm
         assert payload["availability_status"] == "unknown"
         assert payload["availability_is_stale"] is True
         assert "source_checked_at" not in payload
+
+
+def test_csv_ingestion_rejects_source_urls_with_embedded_credentials(tmp_path, app):
+    csv_path = tmp_path / "credential-url.csv"
+    csv_path.write_text(
+        "external_id,name,locality,source_url\\n"
+        "PUNE-CREDENTIAL,Credential Project,Baner,https://user:secret@example.test/project\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["status"] == "completed_with_errors"
+        assert result["projects_created"] == 0
+        assert any("without embedded credentials" in error for error in result["errors"])
+        assert DevelopmentProject.query.count() == 0
