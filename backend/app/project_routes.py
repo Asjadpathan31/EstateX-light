@@ -55,9 +55,15 @@ def project_stats():
         DevelopmentProject.active.is_(True), ProjectDataSource.enabled.is_(True),
         ProjectDataSource.terms_reviewed.is_(True), ProjectDataSource.approval_status == "approved",
     )
-    offers = ProjectOffer.query.join(ProjectDataSource, ProjectOffer.source_id == ProjectDataSource.id).filter(
-        ProjectOffer.active.is_(True), ProjectDataSource.enabled.is_(True),
-        ProjectDataSource.terms_reviewed.is_(True), ProjectDataSource.approval_status == "approved",
+    offers = ProjectOffer.query.join(
+        DevelopmentProject, ProjectOffer.project_id == DevelopmentProject.id
+    ).join(
+        ProjectDataSource, DevelopmentProject.source_id == ProjectDataSource.id
+    ).filter(
+        ProjectOffer.active.is_(True), DevelopmentProject.active.is_(True),
+        ProjectOffer.source_id == DevelopmentProject.source_id,
+        ProjectDataSource.enabled.is_(True), ProjectDataSource.terms_reviewed.is_(True),
+        ProjectDataSource.approval_status == "approved",
     )
     fresh_after = datetime.utcnow() - timedelta(days=AVAILABILITY_MAX_AGE_DAYS)
     fresh_confirmed = offers.filter(
