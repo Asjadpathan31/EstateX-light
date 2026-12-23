@@ -116,3 +116,45 @@ def test_only_admin_can_review_partner_submissions(client, app):
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
         assert submission.status == "reviewed"
         assert submission.reviewed_by == admin_id
+
+
+def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(client, app, monkeypatch):
+    attempts = [("failed", "SMTP temporarily unavailable"), ("sent", None)]
+
+    def fake_notify(submission):
+        return attempts.pop(0)
+
+    monkeypatch.setattr("app.project_routes.send_partner_submission_notification", fake_notify)
+    submitted = client.post("/api/projects/partner-submissions", json=_payload())
+    assert submitted.status_code == 201
+    submission_id = submitted.get_json()["submission_id"]
+
+    with app.app_context():
+        submission = db.session.get(ProjectPartnerSubmission, submission_id)
+        assert submission is not None
+        assert submission.notification_status == "failed"
+        assert submission.notification_error == "SMTP temporarily unavailable"
+        user = User.query.filter_by(email="partner-notify-admin@example.com").first()
+        if user is None:
+            user_data = None
+        else:
+            user_data = {"id": user.id}
+    if user_data is None:
+        user_data = _signup(client, "partner-notify-admin@example.com")
+        with app.app_context():
+            admin = User.query.filter_by(email="partner-notify-admin@example.com").one()
+            admin.role = "admin"
+            db.session.commit()
+        token = user_data["access_token"]
+    else:
+        raise AssertionError("Unexpected pre-existing notification test admin")
+
+    response = client.post(
+        f"/api/admin/partner-submissions/{submission_id}/notify",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    with app.app_context():
+        submission = db.session.get(ProjectPartnerSubmission, submission_id)
+        assert submission.notification_status == "sent"
+        assert submission.notification_error is None
