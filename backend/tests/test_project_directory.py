@@ -569,3 +569,33 @@ def test_duplicate_project_and_offer_rows_in_one_csv_update_one_record(tmp_path,
         assert project.locality == "Kharadi"
         assert offer.price_min == 7500000
         assert offer.price_max == 8500000
+
+
+def test_csv_ingestion_rejects_files_over_two_megabytes(tmp_path, app):
+    csv_path = tmp_path / "too-large.csv"
+    csv_path.write_bytes(b"x" * (2 * 1024 * 1024 + 1))
+    with app.app_context():
+        _source()
+        try:
+            ingest_projects_csv(csv_path, "test-source")
+            assert False, "Expected oversized CSV to be rejected"
+        except ValueError as exc:
+            assert "must not exceed 2 MB" in str(exc)
+        assert DevelopmentProject.query.count() == 0
+
+
+def test_csv_ingestion_rejects_overlong_project_fields_without_partial_write(tmp_path, app):
+    csv_path = tmp_path / "overlong-name.csv"
+    long_name = "X" * 221
+    csv_path.write_text(
+        "external_id,name,locality,source_url\\n"
+        f"PUNE-LONG,{long_name},Baner,https://example.test/long\\n",
+        encoding="utf-8",
+    )
+    with app.app_context():
+        _source()
+        result = ingest_projects_csv(csv_path, "test-source")
+        assert result["status"] == "completed_with_errors"
+        assert result["projects_created"] == 0
+        assert any("name exceeds 220 characters" in error for error in result["errors"])
+        assert DevelopmentProject.query.count() == 0
