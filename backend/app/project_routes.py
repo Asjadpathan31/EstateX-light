@@ -4,8 +4,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
 from urllib.parse import urlparse
 from . import db, limiter
-from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectDataSource, ProjectOffer, ProjectPartnerSubmission
-from .partner_notifications import deliver_partner_submission_notification
+from .project_data_models import AVAILABILITY_MAX_AGE_DAYS, DevelopmentProject, ProjectDataSource, ProjectOffer, ProjectPartnerSubmission, PartnerNotificationOutbox
 
 project_directory_bp = Blueprint("project_directory", __name__)
 
@@ -135,11 +134,12 @@ def submit_partner_project():
         confirms_data_rights=True,
         status="pending",
     )
+    # The private submission and its notification event commit together. The
+    # worker is deliberately separate so SMTP outages cannot delay or lose intake.
     db.session.add(submission)
+    db.session.flush()
+    db.session.add(PartnerNotificationOutbox(submission_id=submission.id))
     db.session.commit()
-
-    # Persist the submission first. A mail outage must never lose the partner's data.
-    deliver_partner_submission_notification(submission.id)
 
     return jsonify({
         "message": "Submission received for AIZAD review. It is not yet published or verified.",
