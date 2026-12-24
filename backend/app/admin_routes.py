@@ -5,10 +5,9 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
-from .project_data_models import ProjectDataSource, ProjectIngestionRun, ProjectPartnerSubmission
+from .project_data_models import ProjectDataSource, ProjectIngestionRun, ProjectPartnerSubmission, PartnerNotificationOutbox
 from .project_data_ingestion import ingest_projects_csv
-from .partner_notifications import deliver_partner_submission_notification
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
 admin_bp = Blueprint("admin", __name__)
@@ -405,16 +404,36 @@ def retry_partner_submission_notification(submission_id):
     if not _require_admin():
         return jsonify({"message": "Admin access required"}), 403
     submission = db.get_or_404(ProjectPartnerSubmission, submission_id)
-    status, error = deliver_partner_submission_notification(submission.id)
-    if status == "already_sent":
+    event = PartnerNotificationOutbox.query.filter_by(
+        submission_id=submission.id,
+        event_type="partner_submission_received",
+    ).first()
+    now = datetime.utcnow()
+    if event is not None and event.status == "sent":
         return jsonify({"message": "Notification was already sent"}), 409
-    if status == "in_progress":
+    if (event is not None and event.status == "sending"
+            and event.locked_at is not None
+            and event.locked_at >= now - timedelta(minutes=15)):
         return jsonify({"message": "Notification delivery is already in progress"}), 409
-    if status == "failed":
-        return jsonify({"message": "Notification delivery failed; submission remains saved"}), 502
-    if status == "disabled":
-        return jsonify({"message": "Notification recipient is not configured"}), 503
-    return jsonify({"message": "Partner submission notification sent", "notification_status": status})
+
+    if event is None:
+        event = PartnerNotificationOutbox(submission_id=submission.id)
+        db.session.add(event)
+    else:
+        # An explicit admin retry starts a fresh bounded retry cycle.
+        event.status = "pending"
+        event.attempt_count = 0
+        event.available_at = now
+        event.locked_at = None
+        event.locked_by = None
+        event.last_error = None
+    submission.notification_status = "pending"
+    submission.notification_error = None
+    db.session.commit()
+    return jsonify({
+        "message": "Partner notification queued for background delivery",
+        "notification_status": "pending",
+    }), 202
 
 
 @admin_bp.route("/partner-submissions/<int:submission_id>", methods=["PATCH"])
