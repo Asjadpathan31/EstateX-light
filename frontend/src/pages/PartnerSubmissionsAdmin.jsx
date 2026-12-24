@@ -49,7 +49,7 @@ export default function PartnerSubmissionsAdmin() {
     setBusy(id)
     try {
       await API.post('/admin/partner-submissions/' + id + '/notify')
-      toast.success('Partner alert email sent')
+      toast.success('Partner alert queued for background delivery')
       await load()
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not send partner alert')
@@ -105,7 +105,7 @@ export default function PartnerSubmissionsAdmin() {
                 {item.project_url && <a href={item.project_url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#9a7625', fontSize: 13, marginTop: 12, overflowWrap: 'anywhere' }}>Official project URL <ExternalLink size={13}/></a>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', marginTop: 12, fontSize: 12, color: '#64748b' }}>
                   <span>Admin email alert: <strong style={{ color: item.notification_status === 'sent' ? '#15803d' : '#b45309' }}>{item.notification_status || 'unknown'}</strong></span>
-                  {item.notification_status !== 'sent' && item.notification_status !== 'sending' && <button disabled={busy === item.id} onClick={() => retryNotification(item.id)} style={{ ...button, padding: '6px 9px', fontSize: 11 }}>{busy === item.id ? 'Sending…' : 'Retry alert email'}</button>}
+                  {item.notification_status !== 'sent' && item.notification_status !== 'sending' && <button disabled={busy === item.id} onClick={() => retryNotification(item.id)} style={{ ...button, padding: '6px 9px', fontSize: 11 }}>{busy === item.id ? 'Queueing…' : 'Retry alert email'}</button>}
                   {item.notification_status === 'sending' && <span style={{ color: '#64748b', fontSize: 11 }}>Delivery in progress · refresh after a few moments</span>}
                 </div>
                 {item.notification_error && <p style={{ color: '#b45309', fontSize: 11, margin: '6px 0 0' }}>Last delivery issue: {item.notification_error}</p>}
