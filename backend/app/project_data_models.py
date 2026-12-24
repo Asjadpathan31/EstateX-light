@@ -201,3 +201,24 @@ class ProjectPartnerSubmission(db.Model):
             "created_at": self.created_at.isoformat() + "Z",
         }
     
+
+class PartnerNotificationOutbox(db.Model):
+    """Durable delivery event for private partner submission alerts."""
+    __tablename__ = "partner_notification_outbox"
+    __table_args__ = (
+        db.UniqueConstraint("submission_id", "event_type", name="uq_partner_notification_submission_event"),
+        db.Index("ix_partner_notification_ready", "status", "available_at", "id"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    submission_id = db.Column(db.Integer, db.ForeignKey("project_partner_submissions.id", ondelete="RESTRICT"), nullable=False)
+    event_type = db.Column(db.String(60), nullable=False, default="partner_submission_received", server_default="partner_submission_received")
+    status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending")
+    attempt_count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    available_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    locked_at = db.Column(db.DateTime)
+    locked_by = db.Column(db.String(120))
+    last_error = db.Column(db.String(300))
+    provider_message_id = db.Column(db.String(200))
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    submission = db.relationship("ProjectPartnerSubmission")
