@@ -5,7 +5,7 @@ This runbook is for validating the existing EstateX/AIZAD database before produc
 ## Safety rules
 
 - Never test migrations against the only copy of a database.
-- Never run `flask db stamp` to bypass missing or unverified migrations.
+- Never run `flask db stamp` to bypass missing or unverified migrations. The only exception is the documented legacy-baseline adoption procedure in `PRODUCTION_SETUP.md`, and only after exact schema comparison plus a successful restore-and-adoption rehearsal on an isolated staging copy.
 - Never run `flask db downgrade` against production as a rollback strategy.
 - Take a verified backup and confirm that it can be restored before any upgrade.
 - Use a staging database with the same PostgreSQL major version, extensions, collation and relevant schema/data shape as production.
@@ -18,7 +18,7 @@ On a read-only connection to the source database, record:
 - PostgreSQL server version and database encoding.
 - Current Alembic revision from `alembic_version`.
 - Table names, row counts for business-critical tables, and existing indexes/constraints.
-- Whether any tables or columns overlap with migrations 0014–0018.
+- Whether any tables or columns overlap with migrations 0014–0019.
 - Whether any manually applied schema changes exist outside Alembic.
 
 Do not assume that a database is at the expected revision based only on application version.
@@ -64,6 +64,7 @@ Compare pre-upgrade and post-upgrade snapshots:
 - `project_offers.source_imported_at` exists and the old `source_checked_at` offer column is absent.
 - Project-source review foreign key points to `users.id` with the intended delete behaviour.
 - Partner-submission indexes and foreign key exist.
+- Partner-submission notification columns exist: `notification_status`, `notification_attempted_at`, and `notification_error` (migration `0019_partner_notification_status`).
 - No unexpected nulls, duplicate keys, orphaned rows or failed constraints are introduced.
 
 Run the backend test suite against both SQLite and PostgreSQL after the schema upgrade. Exercise login, property listing, inquiry creation, admin moderation and partner submission/review using staging-only test accounts.
@@ -83,4 +84,4 @@ Run the migration once through the approved release process. Monitor application
 
 ## Current AIZAD status
 
-This runbook is documentation only. It does not mean a production database has been provisioned, backed up, restored, migrated or tested. Migrations 0014–0018 still require validation against a sanitised, representative existing-database copy before production use.
+This runbook is documentation only. It does not mean a production database has been provisioned, backed up, restored, migrated or tested. Migrations 0014–0019 still require validation against a sanitised, representative existing-database copy before production use.
