@@ -118,7 +118,7 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
             event_error = None
             submission_status = "sent"
             submission_error = None
-            results["sent"] += 1
+            result_key = "sent"
             available_at = None
         elif delivery_status == "disabled" or event.attempt_count >= MAX_ATTEMPTS:
             event_status = "dead_letter"
@@ -129,14 +129,14 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
             )
             submission_status = "failed"
             submission_error = event_error
-            results["dead_letter"] += 1
+            result_key = "dead_letter"
             available_at = None
         else:
             event_status = "pending"
             event_error = (error or "Notification delivery failed")[:300]
             submission_status = "failed"
             submission_error = error[:300] if error else None
-            results["retry"] += 1
+            result_key = "retry"
             available_at = completed_at + _retry_delay(event.attempt_count)
 
         # A slow/stalled worker may finish after its lease has been reclaimed.
@@ -158,7 +158,7 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
             .execution_options(synchronize_session=False)
         )
         if finalized.rowcount != 1:
-            db.session.expire_all()
+            db.session.rollback()
             continue
 
         db.session.execute(
@@ -172,6 +172,7 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
             .execution_options(synchronize_session=False)
         )
         db.session.commit()
+        results[result_key] += 1
     return results
 
 
