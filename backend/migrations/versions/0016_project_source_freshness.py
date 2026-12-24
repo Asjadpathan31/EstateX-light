@@ -28,11 +28,18 @@ def upgrade():
 
 
 def downgrade():
-    op.execute(
-        "UPDATE development_projects SET source_checked_at = CURRENT_TIMESTAMP "
-        "WHERE source_checked_at IS NULL"
-    )
     bind = op.get_bind()
+    has_unverified_projects = bind.execute(
+        sa.text(
+            "SELECT 1 FROM development_projects "
+            "WHERE source_checked_at IS NULL LIMIT 1"
+        )
+    ).first()
+    if has_unverified_projects:
+        raise RuntimeError(
+            "Cannot downgrade project source freshness while unverified projects "
+            "exist: assigning the current time would fabricate source-check evidence."
+        )
     if bind.dialect.name == "sqlite":
         with op.batch_alter_table("development_projects") as batch_op:
             batch_op.alter_column(
