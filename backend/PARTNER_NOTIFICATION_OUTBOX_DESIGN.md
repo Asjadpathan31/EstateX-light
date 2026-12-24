@@ -73,3 +73,16 @@ This transaction is the key guarantee: a committed submission has a committed no
 ## Delivery guarantee
 
 The practical target is durable, at-least-once notification delivery with idempotent event creation and controlled retries. Exactly-once email delivery cannot be guaranteed by a database transaction plus generic SMTP because the mail server and database do not share a transaction. The system must tolerate and document a rare duplicate rather than silently lose a committed notification.
+
+
+## Repository implementation checkpoint
+
+The first additive implementation stage now exists on the production-foundation branch:
+
+- ORM model `PartnerNotificationOutbox` with a unique submission/event constraint and ready-queue index.
+- Alembic revision `0020_partner_notification_outbox`.
+- Bounded CLI worker command: `flask --app run:app process-partner-notification-outbox`.
+- PostgreSQL row claims use `FOR UPDATE SKIP LOCKED`; leases recover abandoned `sending` events.
+- Retry backoff, maximum attempts, dead-letter handling, and tests for success/retry/disabled-recipient/lease-recovery paths.
+
+**Important staging boundary:** the public partner-submission route still uses the existing synchronous notification function and does not yet insert outbox events. The outbox worker is therefore dormant until the next integration stage atomically creates an outbox event with each submission and moves admin retry/status views to the outbox. Do not schedule the CLI worker or remove the existing notification flow yet. The new migration and tests have not yet been confirmed by CI in this checkpoint.
