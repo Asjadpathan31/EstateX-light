@@ -113,31 +113,64 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
             delivery_status, error = "failed", "Unexpected notification worker error"
 
         completed_at = datetime.utcnow()
-        submission.notification_attempted_at = completed_at
-        submission.notification_error = error[:300] if error else None
         if delivery_status == "sent":
-            event.status = "sent"
-            event.last_error = None
-            submission.notification_status = "sent"
+            event_status = "sent"
+            event_error = None
+            submission_status = "sent"
+            submission_error = None
             results["sent"] += 1
+            available_at = None
         elif delivery_status == "disabled" or event.attempt_count >= MAX_ATTEMPTS:
-            event.status = "dead_letter"
-            event.last_error = (
+            event_status = "dead_letter"
+            event_error = (
                 "Notification recipient is not configured"
                 if delivery_status == "disabled"
                 else (error or "Maximum attempts reached")[:300]
             )
-            submission.notification_status = "failed"
-            submission.notification_error = event.last_error
+            submission_status = "failed"
+            submission_error = event_error
             results["dead_letter"] += 1
+            available_at = None
         else:
-            event.status = "pending"
-            event.available_at = completed_at + _retry_delay(event.attempt_count)
-            event.last_error = (error or "Notification delivery failed")[:300]
-            submission.notification_status = "failed"
+            event_status = "pending"
+            event_error = (error or "Notification delivery failed")[:300]
+            submission_status = "failed"
+            submission_error = error[:300] if error else None
             results["retry"] += 1
-        event.locked_at = None
-        event.locked_by = None
+            available_at = completed_at + _retry_delay(event.attempt_count)
+
+        # A slow/stalled worker may finish after its lease has been reclaimed.
+        # Only the current lease owner may finalize the event or submission.
+        finalized = db.session.execute(
+            update(PartnerNotificationOutbox)
+            .where(
+                PartnerNotificationOutbox.id == event_id,
+                PartnerNotificationOutbox.status == "sending",
+                PartnerNotificationOutbox.locked_by == worker_id,
+            )
+            .values(
+                status=event_status,
+                available_at=available_at if available_at is not None else PartnerNotificationOutbox.available_at,
+                last_error=event_error,
+                locked_at=None,
+                locked_by=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if finalized.rowcount != 1:
+            db.session.expire_all()
+            continue
+
+        db.session.execute(
+            update(ProjectPartnerSubmission)
+            .where(ProjectPartnerSubmission.id == submission.id)
+            .values(
+                notification_status=submission_status,
+                notification_attempted_at=completed_at,
+                notification_error=submission_error,
+            )
+            .execution_options(synchronize_session=False)
+        )
         db.session.commit()
     return results
 
