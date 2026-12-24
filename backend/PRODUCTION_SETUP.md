@@ -12,6 +12,7 @@ Set these in the backend hosting provider:
 - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`: SMTP delivery settings. Use a provider app password/API-backed SMTP credential, never a personal account password.
 - `MAIL_USE_TLS`: defaults to `true`; use an SMTP submission endpoint that supports STARTTLS (typically port 587).
 - `MAIL_TIMEOUT`: SMTP connection timeout in seconds; defaults to 10.
+- `AIZAD_PARTNER_NOTIFY_EMAIL`: private admin mailbox for new builder/owner partner-submission alerts. This is required by the production configuration; use an inbox monitored by the AIZAD operations team.
 
 The API intentionally refuses to start on Render if a required secret/database URL is missing or if the configured database is SQLite. Configure the database URL before deploying.
 
@@ -157,7 +158,7 @@ Migration `0010_account_action_tokens` creates hashed, expiring, single-use acco
 - `POST /api/auth/forgot-password` sends a reset link when an account exists; its response is identical for known and unknown addresses.
 - `POST /api/auth/reset-password` consumes a password-reset token exactly once, enforces the existing password policy, and increments the account token version to invalidate all previous sessions.
 - Verification tokens expire after 60 minutes; password-reset tokens expire after 30 minutes. Only token hashes are stored in PostgreSQL.
-- Configure SMTP and `FRONTEND_BASE_URL` before enabling signup in production. If signup email delivery is unavailable, account creation is rolled back and the endpoint returns a temporary service error.
+- Configure SMTP, `AIZAD_PARTNER_NOTIFY_EMAIL`, and `FRONTEND_BASE_URL` before enabling signup and partner intake in production. If signup email delivery is unavailable, account creation is rolled back and the endpoint returns a temporary service error.
 
 The frontend must provide routes at `/verify-email` and `/reset-password` that read the `token` query parameter and submit it to the matching API endpoint. Do not put raw action tokens in analytics, logs, or client-side persistent storage.
 
