@@ -106,6 +106,18 @@ TEST_DATABASE_URL=sqlite:// pytest -q tests
 The health endpoint `/api/health` checks database connectivity and returns HTTP 503 if the database cannot be reached. It does not expose connection strings or exception details.
 
 
+## Pune project directory and builder/owner partner intake
+
+The Pune project directory is a separate, source-controlled catalogue; it is not the same as user-created property listings.
+
+- Public read endpoints: `GET /api/projects/` and `GET /api/projects/stats`.
+- Public partner intake: `POST /api/projects/partner-submissions`. The submitter must confirm authority to represent the organisation/project and rights to share the submitted information. The endpoint validates the contact/project fields and accepts only absolute HTTP(S) project URLs without embedded credentials.
+- Partner submissions are private and remain pending. Submitting a form does not create a public project, verify ownership/RERA status, or grant AIZAD permission to publish. Admin review is an operational screening step, not independent legal, RERA, ownership, or data-rights verification.
+- Admin-only queue: `GET /api/admin/partner-submissions?status=pending|reviewed|rejected|all&page=1&per_page=25`. Admins can review/reject with `PATCH /api/admin/partner-submissions/<id>`; decisions are written to the moderation audit log.
+- New submissions are saved before an email alert is attempted. Configure `AIZAD_PARTNER_NOTIFY_EMAIL` and SMTP settings to receive alerts. The alert contains only the submission ID, organisation, project name and locality; it deliberately excludes private contact details. Notification status is persisted, and an admin can retry a failed/disabled alert using `POST /api/admin/partner-submissions/<id>/notify`. A successful email alert is not proof that the submission is verified.
+- Do not ask partners to upload identity documents or confidential files through the public form. Collect only minimum evidence through an approved secure channel during manual review.
+- Before importing or publishing any project/offer, verify the source's licence/terms, written display rights, authority, MahaRERA information where applicable, and source provenance. Availability older than seven days or not checked is displayed as `unknown`.
+
 ## API abuse protection
 
 On Render, the limiter derives its key from the first, IP-validated address in `X-Forwarded-For`, following Render's published guidance for its Cloudflare/load-balancer ingress. A Render staff response has specifically stated that the first address in this list is the real client IP. Other environments use the direct socket address. Do not copy this strategy to a different proxy topology without verifying its header ordering and sanitization; forwarded headers are untrusted unless the ingress proxy overwrites or safely constructs them. A live Render deployment test is still required before treating IP-based limits as verified.
