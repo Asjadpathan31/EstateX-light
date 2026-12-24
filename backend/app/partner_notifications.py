@@ -22,11 +22,11 @@ def send_partner_submission_notification(submission):
         message["From"] = sender
         message["To"] = recipient
         message.set_content(
-            "A new partner project submission is waiting for review.\\n\\n"
-            f"Submission ID: {submission.id}\\n"
-            f"Organisation: {submission.organisation}\\n"
-            f"Project: {submission.project_name}\\n"
-            f"Locality: {submission.locality}\\n\\n"
+            "A new partner project submission is waiting for review.\n\n"
+            f"Submission ID: {submission.id}\n"
+            f"Organisation: {submission.organisation}\n"
+            f"Project: {submission.project_name}\n"
+            f"Locality: {submission.locality}\n\n"
             "Open the AIZAD admin Partner Submissions queue to review it. "
             "The email intentionally excludes personal contact details and submitted documents."
         )
