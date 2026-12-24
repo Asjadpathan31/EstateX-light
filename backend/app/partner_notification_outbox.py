@@ -45,15 +45,16 @@ def claim_partner_notification_events(limit=25, now=None, worker_id=None):
     now = now or datetime.utcnow()
     worker_id = (worker_id or f"{socket.gethostname()}:{os.getpid()}")[:120]
     ready = _ready_condition(now)
-    candidate_ids = [
-        row[0] for row in db.session.query(PartnerNotificationOutbox.id)
-        .filter(ready)
-        .order_by(PartnerNotificationOutbox.available_at.asc(), PartnerNotificationOutbox.id.asc())
-        .limit(limit).all()
-    ]
+    candidates = db.session.query(
+        PartnerNotificationOutbox.id,
+        PartnerNotificationOutbox.submission_id,
+    ).filter(ready).order_by(
+        PartnerNotificationOutbox.available_at.asc(),
+        PartnerNotificationOutbox.id.asc(),
+    ).limit(limit).all()
 
     claimed_ids = []
-    for event_id in candidate_ids:
+    for event_id, submission_id in candidates:
         result = db.session.execute(
             update(PartnerNotificationOutbox)
             .where(PartnerNotificationOutbox.id == event_id, ready)
@@ -67,6 +68,18 @@ def claim_partner_notification_events(limit=25, now=None, worker_id=None):
             .execution_options(synchronize_session=False)
         )
         if result.rowcount == 1:
+            # Keep the admin-facing submission state aligned with the durable
+            # outbox claim. Both updates commit together before SMTP is called.
+            db.session.execute(
+                update(ProjectPartnerSubmission)
+                .where(ProjectPartnerSubmission.id == submission_id)
+                .values(
+                    notification_status="sending",
+                    notification_attempted_at=now,
+                    notification_error=None,
+                )
+                .execution_options(synchronize_session=False)
+            )
             claimed_ids.append(event_id)
     db.session.commit()
     return claimed_ids
