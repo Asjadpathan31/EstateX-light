@@ -1,0 +1,113 @@
+"""Durable, at-least-once worker for AIZAD partner submission email alerts."""
+import os
+import socket
+from datetime import datetime, timedelta
+
+from sqlalchemy import and_, or_
+
+from . import db
+from .project_data_models import PartnerNotificationOutbox, ProjectPartnerSubmission
+from .partner_notifications import send_partner_submission_notification
+
+OUTBOX_LEASE = timedelta(minutes=15)
+MAX_ATTEMPTS = 8
+MAX_BACKOFF = timedelta(hours=6)
+
+
+def _retry_delay(attempt_count):
+    seconds = min(60 * (2 ** max(attempt_count - 1, 0)), int(MAX_BACKOFF.total_seconds()))
+    return timedelta(seconds=seconds)
+
+
+def process_partner_notification_batch(limit=25, now=None, worker_id=None):
+    """Claim and process a bounded batch; PostgreSQL uses SKIP LOCKED claims."""
+    if not isinstance(limit, int) or limit < 1 or limit > 100:
+        raise ValueError("limit must be an integer between 1 and 100")
+    now = now or datetime.utcnow()
+    worker_id = (worker_id or f"{socket.gethostname()}:{os.getpid()}")[:120]
+    stale_before = now - OUTBOX_LEASE
+    ready = or_(
+        and_(PartnerNotificationOutbox.status == "pending",
+             PartnerNotificationOutbox.available_at <= now),
+        and_(PartnerNotificationOutbox.status == "sending",
+             PartnerNotificationOutbox.locked_at.isnot(None),
+             PartnerNotificationOutbox.locked_at < stale_before),
+        and_(PartnerNotificationOutbox.status == "sending",
+             PartnerNotificationOutbox.locked_at.is_(None)),
+    )
+    events = (
+        PartnerNotificationOutbox.query.filter(ready)
+        .order_by(PartnerNotificationOutbox.available_at.asc(), PartnerNotificationOutbox.id.asc())
+        .with_for_update(skip_locked=True).limit(limit).all()
+    )
+    claimed_ids = []
+    for event in events:
+        event.status = "sending"
+        event.locked_at = now
+        event.locked_by = worker_id
+        event.attempt_count += 1
+        event.last_error = None
+        claimed_ids.append(event.id)
+    db.session.commit()
+
+    results = {"sent": 0, "retry": 0, "dead_letter": 0, "missing_submission": 0}
+    for event_id in claimed_ids:
+        event = db.session.get(PartnerNotificationOutbox, event_id)
+        if event is None or event.status != "sending" or event.locked_by != worker_id:
+            continue
+        submission = db.session.get(ProjectPartnerSubmission, event.submission_id)
+        if submission is None:
+            event.status = "dead_letter"
+            event.last_error = "Partner submission no longer exists"
+            event.locked_at = None
+            event.locked_by = None
+            results["missing_submission"] += 1
+            db.session.commit()
+            continue
+        try:
+            delivery_status, error = send_partner_submission_notification(submission)
+        except Exception:
+            delivery_status, error = "failed", "Unexpected notification worker error"
+
+        completed_at = datetime.utcnow()
+        submission.notification_attempted_at = completed_at
+        submission.notification_error = error[:300] if error else None
+        if delivery_status == "sent":
+            event.status = "sent"
+            event.last_error = None
+            submission.notification_status = "sent"
+            results["sent"] += 1
+        elif delivery_status == "disabled" or event.attempt_count >= MAX_ATTEMPTS:
+            event.status = "dead_letter"
+            event.last_error = (
+                "Notification recipient is not configured"
+                if delivery_status == "disabled"
+                else (error or "Maximum attempts reached")[:300]
+            )
+            submission.notification_status = "failed"
+            submission.notification_error = event.last_error
+            results["dead_letter"] += 1
+        else:
+            event.status = "pending"
+            event.available_at = completed_at + _retry_delay(event.attempt_count)
+            event.last_error = (error or "Notification delivery failed")[:300]
+            submission.notification_status = "failed"
+            results["retry"] += 1
+        event.locked_at = None
+        event.locked_by = None
+        db.session.commit()
+    return results
+
+
+def register_partner_notification_worker(app):
+    """Register a bounded CLI worker command for a hosting cron/job runner."""
+    @app.cli.command("process-partner-notification-outbox")
+    def process_partner_notification_outbox():
+        """Deliver up to 25 due partner notification events."""
+        result = process_partner_notification_batch(limit=25)
+        print(
+            "Partner notification outbox: "
+            f"{result['sent']} sent, {result['retry']} scheduled for retry, "
+            f"{result['dead_letter']} dead-lettered, "
+            f"{result['missing_submission']} missing submissions."
+        )
