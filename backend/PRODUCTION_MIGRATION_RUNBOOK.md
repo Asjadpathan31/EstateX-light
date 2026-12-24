@@ -5,7 +5,7 @@ This runbook is for validating the existing EstateX/AIZAD database before produc
 ## Safety rules
 
 - Never test migrations against the only copy of a database.
-- Never run `flask db stamp` to bypass missing or unverified migrations. The only exception is the documented legacy-baseline adoption procedure in `PRODUCTION_SETUP.md`, and only after exact schema comparison plus a successful restore-and-adoption rehearsal on an isolated staging copy.
+- Never run `flask db stamp` to bypass missing or unverified migrations. A baseline stamp is only a narrowly controlled adoption step for a database proven to match the exact historical baseline; it is not a general recovery or upgrade shortcut. Follow every stop condition in `PRODUCTION_SETUP.md` and rehearse on an isolated restored copy first.
 - Never run `flask db downgrade` against production as a rollback strategy.
 - Take a verified backup and confirm that it can be restored before any upgrade.
 - Use a staging database with the same PostgreSQL major version, extensions, collation and relevant schema/data shape as production.
@@ -15,13 +15,15 @@ This runbook is for validating the existing EstateX/AIZAD database before produc
 
 On a read-only connection to the source database, record:
 
-- PostgreSQL server version and database encoding.
-- Current Alembic revision from `alembic_version`.
-- Table names, row counts for business-critical tables, and existing indexes/constraints.
-- Whether any tables or columns overlap with migrations 0014–0019.
-- Whether any manually applied schema changes exist outside Alembic.
+- PostgreSQL server version, database encoding, installed extensions and collation.
+- Current Alembic revision from `alembic_version`, if that table exists; record absence explicitly.
+- Complete table and column inventory, including nullability and server-side defaults.
+- All indexes, unique constraints, foreign keys, check constraints, sequences and relevant triggers.
+- Row counts for business-critical tables and key relationship/orphan checks.
+- Every schema object and data transformation introduced by revisions 0001–0019, including objects that may have been created by historical `db.create_all()` calls.
+- Any manually applied schema or data changes outside Alembic.
 
-Do not assume that a database is at the expected revision based only on application version.
+Do not assume that a database is at the expected revision based only on application version. Compare the live schema with the full historical migration sequence, not only the current ORM models or the presence of the latest project tables.
 
 ## 2. Create and verify a restorable copy
 
