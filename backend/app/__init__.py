@@ -123,8 +123,10 @@ def create_app(test_config=None):
     register_project_ingestion_commands(app)
     from .account_token_maintenance import register_account_action_token_cleanup
     from .uploaded_image_maintenance import register_uploaded_image_cleanup
+    from .partner_notification_outbox import register_partner_notification_worker
     register_account_action_token_cleanup(app)
     register_uploaded_image_cleanup(app)
+    register_partner_notification_worker(app)
     from .upload_routes import upload_bp
     from .auth import auth
     from .property_routes import property_bp
