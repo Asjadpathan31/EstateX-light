@@ -7,7 +7,7 @@ from . import db, limiter
 from .models import User, Property, PropertyReport, ModerationAuditLog
 from .project_data_models import ProjectDataSource, ProjectIngestionRun, ProjectPartnerSubmission
 from .project_data_ingestion import ingest_projects_csv
-from .partner_notifications import send_partner_submission_notification
+from .partner_notifications import deliver_partner_submission_notification
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -405,13 +405,11 @@ def retry_partner_submission_notification(submission_id):
     if not _require_admin():
         return jsonify({"message": "Admin access required"}), 403
     submission = db.get_or_404(ProjectPartnerSubmission, submission_id)
-    if submission.notification_status == "sent":
+    status, error = deliver_partner_submission_notification(submission.id)
+    if status == "already_sent":
         return jsonify({"message": "Notification was already sent"}), 409
-    status, error = send_partner_submission_notification(submission)
-    submission.notification_status = status
-    submission.notification_attempted_at = datetime.utcnow()
-    submission.notification_error = error
-    db.session.commit()
+    if status == "in_progress":
+        return jsonify({"message": "Notification delivery is already in progress"}), 409
     if status == "failed":
         return jsonify({"message": "Notification delivery failed; submission remains saved"}), 502
     if status == "disabled":
