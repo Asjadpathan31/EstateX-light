@@ -13,6 +13,7 @@ REQUIRED_ENV_KEYS = (
     "MAIL_USERNAME",
     "MAIL_PASSWORD",
     "MAIL_DEFAULT_SENDER",
+    "AIZAD_PARTNER_NOTIFY_EMAIL",
 )
 
 PRODUCTION_ENV = {
@@ -25,6 +26,7 @@ PRODUCTION_ENV = {
     "MAIL_USERNAME": "estatex@example.com",
     "MAIL_PASSWORD": "smtp-test-password",
     "MAIL_DEFAULT_SENDER": "estatex@example.com",
+    "AIZAD_PARTNER_NOTIFY_EMAIL": "ops@estatex.example.com",
     "MAIL_USE_TLS": "true",
 }
 
