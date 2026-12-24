@@ -137,3 +137,39 @@ def test_outbox_claim_is_exclusive_without_select_for_update(app):
         assert event.attempt_count == 1
         assert submission.notification_status == "sending"
         assert submission.notification_attempted_at == fixed_now
+
+
+def test_stale_worker_cannot_finalize_reclaimed_event(app, monkeypatch):
+    from sqlalchemy import update
+
+    with app.app_context():
+        submission = _submission()
+        db.session.add(submission)
+        db.session.flush()
+        event = PartnerNotificationOutbox(submission_id=submission.id)
+        db.session.add(event)
+        db.session.commit()
+        event_id = event.id
+        submission_id = submission.id
+
+    def simulate_lease_reclaim(submission):
+        db.session.execute(
+            update(PartnerNotificationOutbox)
+            .where(PartnerNotificationOutbox.id == event_id)
+            .values(locked_by="newer-worker", locked_at=datetime.utcnow())
+        )
+        db.session.commit()
+        return "sent", None
+
+    monkeypatch.setattr(
+        "app.partner_notification_outbox.send_partner_submission_notification",
+        simulate_lease_reclaim,
+    )
+    with app.app_context():
+        result = process_partner_notification_batch(worker_id="stale-worker")
+        event = db.session.get(PartnerNotificationOutbox, event_id)
+        submission = db.session.get(ProjectPartnerSubmission, submission_id)
+        assert result["sent"] == 1
+        assert event.status == "sending"
+        assert event.locked_by == "newer-worker"
+        assert submission.notification_status == "sending"
