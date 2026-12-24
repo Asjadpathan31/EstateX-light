@@ -17,6 +17,12 @@ The migration downgrade functions are schema-reversal operations, not a safe app
 
 | Revision | Downgrade impact |
 |---|---|
+| 0001_initial_schema | Drops the original users, properties, saved-properties and reviews tables; destroys core account and listing data. |
+| 0004_revoked_tokens | Drops revoked-token records; previously revoked JWT identifiers would no longer be represented in the database. |
+| 0008_appointment_schedule_lock | Drops the user appointment lock-version column; removes concurrency-version state. |
+| 0009_auth_token_version | Drops the account auth-token version column; removes the persisted account-wide token-version/revocation state. |
+| 0012_uploaded_image_assets | Drops uploaded image asset records and their ownership, property, lifecycle and cleanup metadata. |
+| 0015_project_source_approval | Drops source approval status, reviewer identity, review timestamp and review note; source approval history/state is lost. |
 | 0003_inquiries | Drops inquiry records and their indexes. |
 | 0005_property_reports | Drops property reports and their indexes. |
 | 0006_moderation_audit | Drops moderation audit history and its indexes. |
