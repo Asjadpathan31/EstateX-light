@@ -1,4 +1,4 @@
-from app import db
+from datetime import datetime, timedelta\n\nfrom app import db
 from app.models import User
 from app.project_data_models import DevelopmentProject, ProjectPartnerSubmission
 
@@ -124,8 +124,7 @@ def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(cl
     def fake_notify(submission):
         return attempts.pop(0)
 
-    monkeypatch.setattr("app.project_routes.send_partner_submission_notification", fake_notify)
-    monkeypatch.setattr("app.admin_routes.send_partner_submission_notification", fake_notify)
+    monkeypatch.setattr("app.partner_notifications.send_partner_submission_notification", fake_notify)
     submitted = client.post("/api/projects/partner-submissions", json=_payload())
     assert submitted.status_code == 201
     submission_id = submitted.get_json()["submission_id"]
@@ -171,3 +170,41 @@ def test_partner_notification_fails_closed_when_smtp_configuration_is_incomplete
             "failed",
             "SMTP configuration incomplete",
         )
+
+
+
+def test_partner_notification_claim_blocks_concurrent_delivery_and_recovers_stale_claim(client, app, monkeypatch):
+    from app.partner_notifications import deliver_partner_submission_notification
+
+    submitted = client.post("/api/projects/partner-submissions", json=_payload())
+    assert submitted.status_code == 201
+    submission_id = submitted.get_json()["submission_id"]
+
+    nested_results = []
+
+    def fake_notify(submission):
+        nested_results.append(deliver_partner_submission_notification(submission.id))
+        return "sent", None
+
+    monkeypatch.setattr("app.partner_notifications.send_partner_submission_notification", fake_notify)
+
+    with app.app_context():
+        submission = db.session.get(ProjectPartnerSubmission, submission_id)
+        submission.notification_status = "failed"
+        db.session.commit()
+
+        status, error = deliver_partner_submission_notification(submission_id)
+        assert (status, error) == ("sent", None)
+        assert nested_results == [("in_progress", None)]
+
+        submission = db.session.get(ProjectPartnerSubmission, submission_id)
+        assert submission.notification_status == "sent"
+
+        # A process crash can leave a sending lease behind; a stale lease is reclaimable.
+        submission.notification_status = "sending"
+        submission.notification_attempted_at = datetime.utcnow() - timedelta(minutes=16)
+        db.session.commit()
+
+        recovered = deliver_partner_submission_notification(submission_id)
+        assert recovered == ("sent", None)
+        assert nested_results == [("in_progress", None), ("in_progress", None)]
