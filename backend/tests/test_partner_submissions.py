@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 from app import db
 from app.models import User
-from app.project_data_models import DevelopmentProject, ProjectPartnerSubmission
+from app.project_data_models import DevelopmentProject, ProjectPartnerSubmission, PartnerNotificationOutbox
 
 
 def _signup(client, email):
@@ -120,22 +120,32 @@ def test_only_admin_can_review_partner_submissions(client, app):
         assert submission.reviewed_by == admin_id
 
 
-def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(client, app, monkeypatch):
+def test_partner_submission_outbox_is_transactional_and_admin_retry_requeues(client, app, monkeypatch):
+    from app.partner_notification_outbox import process_partner_notification_batch
+
     attempts = [("failed", "SMTP temporarily unavailable"), ("sent", None)]
-
-    def fake_notify(submission):
-        return attempts.pop(0)
-
-    monkeypatch.setattr("app.partner_notifications.send_partner_submission_notification", fake_notify)
+    monkeypatch.setattr(
+        "app.partner_notification_outbox.send_partner_submission_notification",
+        lambda submission: attempts.pop(0),
+    )
     submitted = client.post("/api/projects/partner-submissions", json=_payload())
     assert submitted.status_code == 201
     submission_id = submitted.get_json()["submission_id"]
 
     with app.app_context():
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
-        assert submission is not None
+        event = PartnerNotificationOutbox.query.filter_by(submission_id=submission_id).one()
+        assert submission.notification_status == "pending"
+        assert event.status == "pending"
+        assert event.attempt_count == 0
+
+        result = process_partner_notification_batch(worker_id="test-worker")
+        assert result["retry"] == 1
+        db.session.refresh(submission)
+        db.session.refresh(event)
         assert submission.notification_status == "failed"
         assert submission.notification_error == "SMTP temporarily unavailable"
+        assert event.status == "pending"
 
     user_data = _signup(client, "partner-notify-admin@example.com")
     with app.app_context():
@@ -147,11 +157,23 @@ def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(cl
         f"/api/admin/partner-submissions/{submission_id}/notify",
         headers={"Authorization": "Bearer " + user_data["access_token"]},
     )
-    assert response.status_code == 200
+    assert response.status_code == 202
+    assert response.get_json()["notification_status"] == "pending"
+
     with app.app_context():
+        event = PartnerNotificationOutbox.query.filter_by(submission_id=submission_id).one()
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
+        assert event.status == "pending"
+        assert event.attempt_count == 0
+        assert submission.notification_status == "pending"
+
+        result = process_partner_notification_batch(worker_id="retry-worker")
+        assert result["sent"] == 1
+        db.session.refresh(event)
+        db.session.refresh(submission)
+        assert event.status == "sent"
         assert submission.notification_status == "sent"
-        assert submission.notification_error is None
+
 
 
 def test_partner_notification_fails_closed_when_smtp_configuration_is_incomplete(app):
