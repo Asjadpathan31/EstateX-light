@@ -83,10 +83,8 @@ Frontend entry points: public form at `/partner-with-us`; admin review queue at 
 
 ## Partner submission email alerts
 
-Partner submissions are committed to the database before an admin email alert is attempted. Configure
-`AIZAD_PARTNER_NOTIFY_EMAIL` to the private admin mailbox; production startup requires this setting.
-Alerts use the existing SMTP configuration and include only the submission ID, organisation, project
-name and locality (not personal contact details or uploaded documents). Delivery state is stored as
-`pending`, `sent`, `failed` or `disabled` on the private submission record. Admins can retry a
-failed or disabled alert from the Partner Submissions queue. A mail delivery failure never deletes
-or rejects the saved submission.
+Partner submissions and their outbox events are committed in the same database transaction. The public intake route does not send email synchronously. Configure `AIZAD_PARTNER_NOTIFY_EMAIL` to the private admin mailbox and provide the existing SMTP settings; the alert contains only the submission ID, organisation, project name and locality (not personal contact details or uploaded documents).
+
+The worker command is `flask --app run:app process-partner-notification-outbox` (run from `backend/`). It processes up to 25 due events per invocation. The current `render.yaml` does **not** schedule this command. Before enabling production partner intake, configure a separate scheduled job with the same application environment/database (a five-minute interval is a reasonable starting point if supported by the hosting plan), and monitor its exit status and the outbox backlog/dead-letter state.
+
+Delivery uses a 15-minute claim lease, bounded retries with backoff, and dead-lettering after the configured retry limit. It is at-least-once, not exactly-once: a crash after SMTP acceptance but before the database records `sent` can cause a duplicate alert during recovery. Admin retry from the Partner Submissions queue only queues/requeues the event and returns HTTP 202; it does not send synchronously. A mail failure never deletes or rejects the saved submission, and an email alert is not proof that the submission is verified.
