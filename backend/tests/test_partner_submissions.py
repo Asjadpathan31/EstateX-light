@@ -151,3 +151,23 @@ def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(cl
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
         assert submission.notification_status == "sent"
         assert submission.notification_error is None
+
+
+def test_partner_notification_fails_closed_when_smtp_configuration_is_incomplete(app):
+    from types import SimpleNamespace
+    from app.partner_notifications import send_partner_submission_notification
+
+    with app.app_context():
+        app.config["AIZAD_PARTNER_NOTIFY_EMAIL"] = "admin@example.com"
+        app.config["MAIL_SERVER"] = None
+        app.config["MAIL_DEFAULT_SENDER"] = None
+        submission = SimpleNamespace(
+            id=123,
+            organisation="Example Developments",
+            project_name="Example Residency",
+            locality="Wakad",
+        )
+        assert send_partner_submission_notification(submission) == (
+            "failed",
+            "SMTP configuration incomplete",
+        )
