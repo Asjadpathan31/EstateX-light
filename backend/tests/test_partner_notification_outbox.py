@@ -131,6 +131,9 @@ def test_outbox_claim_is_exclusive_without_select_for_update(app):
         event = db.session.get(PartnerNotificationOutbox, event_id)
         assert first_claim == [event_id]
         assert second_claim == []
+        submission = db.session.get(ProjectPartnerSubmission, event.submission_id)
         assert event.status == "sending"
         assert event.locked_by == "worker-one"
         assert event.attempt_count == 1
+        assert submission.notification_status == "sending"
+        assert submission.notification_attempted_at == fixed_now
