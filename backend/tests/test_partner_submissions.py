@@ -1,4 +1,6 @@
-from datetime import datetime, timedelta\n\nfrom app import db
+from datetime import datetime, timedelta
+
+from app import db
 from app.models import User
 from app.project_data_models import DevelopmentProject, ProjectPartnerSubmission
 
