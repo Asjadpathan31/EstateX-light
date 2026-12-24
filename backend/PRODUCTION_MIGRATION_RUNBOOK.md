@@ -11,6 +11,24 @@ This runbook is for validating the existing EstateX/AIZAD database before produc
 - Use a staging database with the same PostgreSQL major version, extensions, collation and relevant schema/data shape as production.
 - Keep credentials in the deployment secret manager; do not place them in this repository, logs, screenshots or support messages.
 
+## Downgrade data-loss register
+
+The migration downgrade functions are schema-reversal operations, not a safe application rollback mechanism. In particular, the following revisions drop tables or remove data-bearing columns:
+
+| Revision | Downgrade impact |
+|---|---|
+| 0003_inquiries | Drops inquiry records and their indexes. |
+| 0005_property_reports | Drops property reports and their indexes. |
+| 0006_moderation_audit | Drops moderation audit history and its indexes. |
+| 0007_property_appointments | Drops appointment records and their indexes. |
+| 0010_account_action_tokens | Drops outstanding/used account action token records. The upgrade's legacy-user verification update is not reversed. |
+| 0013_avatar_image_assets | Removes user avatar associations and uploaded-asset purpose metadata. |
+| 0014_pune_project_directory | Drops ingestion runs, offers, development projects and source registry. |
+| 0018_partner_submissions | Drops private builder/owner partner submissions and review history. |
+| 0019_partner_notification_status | Removes notification delivery status, attempt timestamp and error details. |
+
+This is not an exhaustive substitute for reviewing each migration's downgrade code before any controlled rollback. Treat every downgrade as potentially destructive. Do not downgrade to recover from a failed deployment. Stop, preserve logs and database state, and use the approved verified-backup restore/recovery procedure. A downgrade may be considered only in an isolated disposable rehearsal with explicit data-loss acceptance and a retained pre-test backup.
+
 ## 1. Record the source database state
 
 On a read-only connection to the source database, record:
