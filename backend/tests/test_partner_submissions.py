@@ -125,6 +125,7 @@ def test_partner_submission_notification_failure_is_saved_and_admin_can_retry(cl
         return attempts.pop(0)
 
     monkeypatch.setattr("app.project_routes.send_partner_submission_notification", fake_notify)
+    monkeypatch.setattr("app.admin_routes.send_partner_submission_notification", fake_notify)
     submitted = client.post("/api/projects/partner-submissions", json=_payload())
     assert submitted.status_code == 201
     submission_id = submitted.get_json()["submission_id"]
