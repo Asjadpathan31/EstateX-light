@@ -105,8 +105,11 @@ export default function PartnerSubmissionsAdmin() {
                 {item.project_url && <a href={item.project_url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#9a7625', fontSize: 13, marginTop: 12, overflowWrap: 'anywhere' }}>Official project URL <ExternalLink size={13}/></a>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', marginTop: 12, fontSize: 12, color: '#64748b' }}>
                   <span>Admin email alert: <strong style={{ color: item.notification_status === 'sent' ? '#15803d' : '#b45309' }}>{item.notification_status || 'unknown'}</strong></span>
-                  {item.notification_status !== 'sent' && <button disabled={busy === item.id} onClick={() => retryNotification(item.id)} style={{ ...button, padding: '6px 9px', fontSize: 11 }}>{busy === item.id ? 'Sending…' : 'Retry alert email'}</button>}
+                  {item.notification_status !== 'sent' && item.notification_status !== 'sending' && <button disabled={busy === item.id} onClick={() => retryNotification(item.id)} style={{ ...button, padding: '6px 9px', fontSize: 11 }}>{busy === item.id ? 'Sending…' : 'Retry alert email'}</button>}
+                  {item.notification_status === 'sending' && <span style={{ color: '#64748b', fontSize: 11 }}>Delivery in progress · refresh after a few moments</span>}
                 </div>
+                {item.notification_error && <p style={{ color: '#b45309', fontSize: 11, margin: '6px 0 0' }}>Last delivery issue: {item.notification_error}</p>}
+                {item.notification_attempted_at && <p style={{ color: '#94a3b8', fontSize: 11, margin: '4px 0 0' }}>Last delivery attempt: {new Date(item.notification_attempted_at).toLocaleString('en-IN')}</p>}
                 {item.message && <p style={{ color: '#475569', background: '#f8fafc', borderRadius: 10, padding: 12, fontSize: 13, lineHeight: 1.6, marginTop: 14, whiteSpace: 'pre-wrap' }}>{item.message}</p>}
                 <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginTop: 14, flexWrap: 'wrap', color: '#64748b', fontSize: 12 }}>
                   <ShieldCheck size={15} color="#15803d"/> Submitter confirmed authority and data-sharing rights. This is a self-declaration, not independent verification.
