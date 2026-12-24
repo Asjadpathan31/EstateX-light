@@ -106,3 +106,31 @@ def test_outbox_worker_recovers_expired_lease(app, monkeypatch):
         assert result["sent"] == 1
         assert event.status == "sent"
         assert event.attempt_count == 1
+
+
+def test_outbox_claim_is_exclusive_without_select_for_update(app):
+    from app.partner_notification_outbox import claim_partner_notification_events
+
+    with app.app_context():
+        submission = _submission()
+        db.session.add(submission)
+        db.session.flush()
+        event = PartnerNotificationOutbox(submission_id=submission.id)
+        db.session.add(event)
+        db.session.commit()
+        event_id = event.id
+        fixed_now = datetime.utcnow()
+
+        first_claim = claim_partner_notification_events(
+            limit=25, now=fixed_now, worker_id="worker-one"
+        )
+        second_claim = claim_partner_notification_events(
+            limit=25, now=fixed_now, worker_id="worker-two"
+        )
+
+        event = db.session.get(PartnerNotificationOutbox, event_id)
+        assert first_claim == [event_id]
+        assert second_claim == []
+        assert event.status == "sending"
+        assert event.locked_by == "worker-one"
+        assert event.attempt_count == 1
