@@ -1,8 +1,18 @@
 """Best-effort SMTP delivery for private partner submission alerts."""
 import smtplib
 import ssl
+from datetime import datetime, timedelta
 from email.message import EmailMessage
+
 from flask import current_app
+from sqlalchemy import and_, or_
+
+from . import db
+from .project_data_models import ProjectPartnerSubmission
+
+# SMTP has a short timeout. The lease allows process scheduling and DB commit
+# overhead while permitting recovery if a process dies during delivery.
+NOTIFICATION_CLAIM_LEASE = timedelta(minutes=15)
 
 
 def send_partner_submission_notification(submission):
@@ -49,3 +59,43 @@ def send_partner_submission_notification(submission):
     except (OSError, smtplib.SMTPException, TypeError, ValueError) as exc:
         # Persist only a short operational error, never credentials or message content.
         return "failed", str(exc)[:300]
+
+
+def deliver_partner_submission_notification(submission_id):
+    """Atomically claim and deliver one alert; stale claims can be recovered."""
+    now = datetime.utcnow()
+    stale_before = now - NOTIFICATION_CLAIM_LEASE
+    claimable = or_(
+        ProjectPartnerSubmission.notification_status != "sending",
+        ProjectPartnerSubmission.notification_attempted_at.is_(None),
+        ProjectPartnerSubmission.notification_attempted_at < stale_before,
+    )
+    claimed = (
+        ProjectPartnerSubmission.query
+        .filter_by(id=submission_id)
+        .filter(claimable)
+        .filter(ProjectPartnerSubmission.notification_status != "sent")
+        .update(
+            {
+                ProjectPartnerSubmission.notification_status: "sending",
+                ProjectPartnerSubmission.notification_attempted_at: now,
+                ProjectPartnerSubmission.notification_error: None,
+            },
+            synchronize_session=False,
+        )
+    )
+    db.session.commit()
+
+    if claimed != 1:
+        current = db.session.get(ProjectPartnerSubmission, submission_id)
+        if current and current.notification_status == "sent":
+            return "already_sent", None
+        return "in_progress", None
+
+    submission = db.session.get(ProjectPartnerSubmission, submission_id)
+    status, error = send_partner_submission_notification(submission)
+    submission.notification_status = status
+    submission.notification_attempted_at = datetime.utcnow()
+    submission.notification_error = error
+    db.session.commit()
+    return status, error
