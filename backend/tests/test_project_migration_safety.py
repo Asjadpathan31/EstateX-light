@@ -56,3 +56,23 @@ def test_downgrade_refuses_to_fabricate_source_check_timestamp(monkeypatch):
 
     assert len(connection.statements) == 1
     assert altered == []
+
+def test_downgrade_restores_non_nullable_column_when_all_projects_are_verified(monkeypatch):
+    migration = _load_migration()
+    connection = _Connection("postgresql", None)
+    altered = []
+
+    monkeypatch.setattr(migration.op, "get_bind", lambda: connection)
+    monkeypatch.setattr(
+        migration.op,
+        "alter_column",
+        lambda *args, **kwargs: altered.append((args, kwargs)),
+    )
+
+    migration.downgrade()
+
+    assert len(connection.statements) == 1
+    assert len(altered) == 1
+    args, kwargs = altered[0]
+    assert args[:2] == ("development_projects", "source_checked_at")
+    assert kwargs["nullable"] is False
