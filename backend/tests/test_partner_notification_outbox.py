@@ -169,7 +169,7 @@ def test_stale_worker_cannot_finalize_reclaimed_event(app, monkeypatch):
         result = process_partner_notification_batch(worker_id="stale-worker")
         event = db.session.get(PartnerNotificationOutbox, event_id)
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
-        assert result["sent"] == 1
+        assert result["sent"] == 0
         assert event.status == "sending"
         assert event.locked_by == "newer-worker"
         assert submission.notification_status == "sending"
