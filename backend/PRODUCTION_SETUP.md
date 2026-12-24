@@ -38,18 +38,20 @@ The application no longer calls `db.create_all()` during server startup. Schema 
 
 ## Existing database adoption — read before deploying
 
-The first revision, `0001_initial_schema`, is a baseline matching the legacy tables previously created by `db.create_all()`. It creates tables only for a new empty database.
+The first revision, `0001_initial_schema`, describes only the original four-table baseline: `users`, `properties`, `saved_properties`, and `reviews`. It is not a snapshot of the current ORM models. Later revisions add tables and columns; for example, inquiries, reports, appointments, token fields, uploaded-image assets, and the Pune project directory are introduced after the baseline.
 
-For an existing EstateX database that already has the legacy tables:
+**Important: do not assume an existing EstateX database is at revision 0001.** Older application versions may have called `db.create_all()` after additional models were introduced, so the live database may already contain tables or columns that later Alembic revisions expect to create. Stamping such a database at 0001 and running the full upgrade can fail on existing objects or, worse, leave schema/data semantics inconsistent.
 
-1. Take a verified backup and test restoring it.
-2. Confirm the database has all four expected tables: `users`, `properties`, `saved_properties`, and `reviews`.
-3. Compare every existing column and foreign key against `backend/app/models.py` and the baseline migration. Do not stamp if the schema differs.
-4. Check for duplicate save/review pairs using the queries below.
-5. Only after that inspection, mark the baseline as already present: `flask --app run:app db stamp 0001_initial_schema`.
-6. Apply the next revision: `flask --app run:app db upgrade`.
+For an existing EstateX database:
 
-Do not run `db stamp` against an empty database. Do not delete, recreate, or blindly stamp a production database. If the existing schema differs from the baseline, stop and write a tailored migration after taking a backup.
+1. Take a verified backup and rehearse restoring it into an isolated staging database.
+2. Record the complete table, column, index, unique-constraint and foreign-key inventory, plus the current `alembic_version` value if present.
+3. Compare the actual schema against the historical migration sequence, not just today's `backend/app/models.py`. The current ORM models include fields and relationships introduced by later migrations (for example `users.appointment_lock_version`, `users.auth_token_version`, `users.avatar_asset_id`, and tables created by revisions 0003–0019).
+4. Determine the exact highest revision whose schema is already fully present, and verify that every intervening migration's data transformation has also been satisfied. A matching table name alone is not sufficient.
+5. If the database contains only the exact original four-table baseline and no later migration objects, check for duplicate save/review pairs using the read-only queries below. Only after an isolated restore-and-adoption rehearsal proves the procedure safe may an operator stamp `0001_initial_schema` and apply later revisions.
+6. If any later tables, columns, constraints, indexes, or data transformations already exist outside Alembic history, **stop**. Do not stamp 0001 or run `upgrade` blindly. Prepare a database-specific adoption migration/reconciliation plan, test it on the restored staging copy, and have it reviewed before production.
+
+For a genuinely empty database, use `flask --app run:app db upgrade`; do not stamp it. Never delete, recreate, or blindly stamp a production database. This repository has not yet rehearsed adoption against a representative existing EstateX database, so no existing-database stamp procedure is currently approved.
 
 ### Duplicate preflight queries
 
