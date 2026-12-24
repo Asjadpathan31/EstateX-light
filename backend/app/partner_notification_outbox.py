@@ -3,7 +3,7 @@ import os
 import socket
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, update
 
 from . import db
 from .project_data_models import PartnerNotificationOutbox, ProjectPartnerSubmission
@@ -19,14 +19,9 @@ def _retry_delay(attempt_count):
     return timedelta(seconds=seconds)
 
 
-def process_partner_notification_batch(limit=25, now=None, worker_id=None):
-    """Claim and process a bounded batch; PostgreSQL uses SKIP LOCKED claims."""
-    if not isinstance(limit, int) or limit < 1 or limit > 100:
-        raise ValueError("limit must be an integer between 1 and 100")
-    now = now or datetime.utcnow()
-    worker_id = (worker_id or f"{socket.gethostname()}:{os.getpid()}")[:120]
+def _ready_condition(now):
     stale_before = now - OUTBOX_LEASE
-    ready = or_(
+    return or_(
         and_(PartnerNotificationOutbox.status == "pending",
              PartnerNotificationOutbox.available_at <= now),
         and_(PartnerNotificationOutbox.status == "sending",
@@ -35,20 +30,55 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
         and_(PartnerNotificationOutbox.status == "sending",
              PartnerNotificationOutbox.locked_at.is_(None)),
     )
-    events = (
-        PartnerNotificationOutbox.query.filter(ready)
+
+
+def claim_partner_notification_events(limit=25, now=None, worker_id=None):
+    """Atomically claim due events using conditional UPDATEs on every database.
+
+    A preliminary ID query is intentionally not treated as a lock. The UPDATE's
+    status/lease predicate is the actual claim: competing workers may select the
+    same ID, but only one can transition it from due to sending. This also works
+    on SQLite, where SELECT FOR UPDATE is not enforced.
+    """
+    if not isinstance(limit, int) or limit < 1 or limit > 100:
+        raise ValueError("limit must be an integer between 1 and 100")
+    now = now or datetime.utcnow()
+    worker_id = (worker_id or f"{socket.gethostname()}:{os.getpid()}")[:120]
+    ready = _ready_condition(now)
+    candidate_ids = [
+        row[0] for row in db.session.query(PartnerNotificationOutbox.id)
+        .filter(ready)
         .order_by(PartnerNotificationOutbox.available_at.asc(), PartnerNotificationOutbox.id.asc())
-        .with_for_update(skip_locked=True).limit(limit).all()
-    )
+        .limit(limit).all()
+    ]
+
     claimed_ids = []
-    for event in events:
-        event.status = "sending"
-        event.locked_at = now
-        event.locked_by = worker_id
-        event.attempt_count += 1
-        event.last_error = None
-        claimed_ids.append(event.id)
+    for event_id in candidate_ids:
+        result = db.session.execute(
+            update(PartnerNotificationOutbox)
+            .where(PartnerNotificationOutbox.id == event_id, ready)
+            .values(
+                status="sending",
+                locked_at=now,
+                locked_by=worker_id,
+                attempt_count=PartnerNotificationOutbox.attempt_count + 1,
+                last_error=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 1:
+            claimed_ids.append(event_id)
     db.session.commit()
+    return claimed_ids
+
+
+def process_partner_notification_batch(limit=25, now=None, worker_id=None):
+    """Claim and process a bounded batch using portable atomic database updates."""
+    now = now or datetime.utcnow()
+    worker_id = (worker_id or f"{socket.gethostname()}:{os.getpid()}")[:120]
+    claimed_ids = claim_partner_notification_events(
+        limit=limit, now=now, worker_id=worker_id
+    )
 
     results = {"sent": 0, "retry": 0, "dead_letter": 0, "missing_submission": 0}
     for event_id in claimed_ids:
