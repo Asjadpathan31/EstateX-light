@@ -25,6 +25,9 @@ services:
         sync: false
       - key: MAIL_DEFAULT_SENDER
         sync: false
+      # Private inbox for builder/owner partner-intake alerts; configure before enabling intake.
+      - key: AIZAD_PARTNER_NOTIFY_EMAIL
+        sync: false
       # Optional managed Redis URL for shared rate-limit counters in multi-instance deployments.
       - key: RATELIMIT_STORAGE_URI
         sync: false
