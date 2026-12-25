@@ -52,8 +52,9 @@ function Offer({ offer }) {
               : money(offer.price_min || offer.price_max)
             : 'Price on request'}
       </p>
-      {offer.availability_is_stale && <p style={{ color:'#8694aa', fontSize:'.72rem', marginTop:4 }}>Last availability check is older than 7 days. Confirm directly before making a decision.</p>}
-      {!offer.availability_is_stale && offer.availability_checked_at && <p style={{ color:'#8694aa', fontSize:'.72rem', marginTop:4 }}>Checked {dateLabel(offer.availability_checked_at)}</p>}
+      {offer.availability_is_stale && offer.availability_checked_at && <p style={{ color:'#8694aa', fontSize:'.72rem', marginTop:4 }}>Availability check is older than 7 days. Confirm directly before making a decision.</p>}
+      {offer.availability_is_stale && !offer.availability_checked_at && <p style={{ color:'#8694aa', fontSize:'.72rem', marginTop:4 }}>No dated availability check is recorded. Availability is not confirmed.</p>}
+      {!offer.availability_is_stale && offer.availability_checked_at && <p style={{ color:'#8694aa', fontSize:'.72rem', marginTop:4 }}>Availability checked {dateTimeLabel(offer.availability_checked_at)}</p>}
     </div>
   )
 }
@@ -173,7 +174,7 @@ export default function Projects() {
                   </div>
                   {project.offers?.length ? project.offers.map(offer=><Offer key={offer.id} offer={offer}/>) : <p style={{ color:'#8694aa', fontSize:'.82rem', marginTop:18, borderTop:'1px solid #edf0f5', paddingTop:14 }}>No sale, rental or pre-booking offer has been verified for this project yet.</p>}
                   <div style={{ borderTop:'1px solid #edf0f5', marginTop:16, paddingTop:12, display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
-                    <span style={{ color:'#8694aa', fontSize:'.7rem' }}>Source: {project.source_name || 'Not disclosed'} · checked {dateTimeLabel(project.source_checked_at)}</span>
+                    <span style={{ color:'#8694aa', fontSize:'.7rem' }}>Source: {project.source_name || 'Not disclosed'} · source last checked {dateTimeLabel(project.source_checked_at)}</span>
                     {project.source_url && <a href={project.source_url} target="_blank" rel="noreferrer" style={{ color:'#9a7625', fontSize:'.75rem', fontWeight:700, textDecoration:'none', display:'inline-flex', alignItems:'center', gap:4 }}>Source <ArrowRight size={12}/></a>}
                   </div>
                 </motion.article>
