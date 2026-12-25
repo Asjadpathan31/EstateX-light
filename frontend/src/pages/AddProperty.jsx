@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check, Plus, X, ArrowRight } from 'lucide-react'
 import API from '../api/api'
@@ -11,8 +11,12 @@ const PROP_TYPES = ['apartment','villa','house','commercial','plot','penthouse',
 
 export default function AddProperty() {
   const navigate = useNavigate()
+  const { id } = useParams()
+  const isEditing = Boolean(id)
+  const [loadingExisting, setLoadingExisting] = useState(Boolean(id))
   const [step, setStep]     = useState(0)
   const [loading, setLoading] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [err, setErr]       = useState({})
 
   const [f, setF] = useState({
@@ -20,17 +24,85 @@ export default function AddProperty() {
     price:'', location:'', city:'', state:'', pincode:'',
     bedrooms:'', bathrooms:'', area_sqft:'', floor:'', total_floors:'',
     facing:'', age_years:'', furnishing:'', parking:'', rera_number:'',
-    amenities:[], images:[], imgUrl:'',
+    amenities:[], images:[], imageAssets:[], imgUrl:'',
   })
+
+  useEffect(() => {
+    if (!id) return
+    let active = true
+    API.get(`/properties/${id}`).then(({ data }) => {
+      if (!active) return
+      setF({
+        title: data.title || '', description: data.description || '',
+        listing_type: data.listing_type || 'sell', property_type: data.property_type || 'apartment',
+        price: data.price ?? '', location: data.location || '', city: data.city || '',
+        state: data.state || '', pincode: data.pincode || '', bedrooms: data.bedrooms ?? '',
+        bathrooms: data.bathrooms ?? '', area_sqft: data.area_sqft ?? '', floor: data.floor ?? '',
+        total_floors: data.total_floors ?? '', facing: data.facing || '',
+        age_years: data.age_years ?? '', furnishing: data.furnishing || '',
+        parking: data.parking ?? '', rera_number: data.rera_number || '',
+        amenities: Array.isArray(data.amenities) ? data.amenities : [],
+        images: Array.isArray(data.images) ? data.images : [],
+        imageAssets: Array.isArray(data.image_assets) ? data.image_assets : [], imgUrl: '',
+      })
+    }).catch(() => {
+      if (active) { toast.error('Could not load this property for editing'); navigate('/dashboard') }
+    }).finally(() => { if (active) setLoadingExisting(false) })
+    return () => { active = false }
+  }, [id, navigate])
 
   const s = (k, v) => { setF(p => ({ ...p, [k]: v })); setErr(p => ({ ...p, [k]:'' })) }
   const togAmenity = a => setF(p => ({ ...p, amenities: p.amenities.includes(a) ? p.amenities.filter(x=>x!==a) : [...p.amenities,a] }))
   const addImg = () => {
     const url = f.imgUrl.trim()
-    if (!url || !url.startsWith('http')) { toast.error('Enter a valid image URL'); return }
+    let parsed
+    try { parsed = new URL(url) } catch { toast.error('Enter a valid HTTPS image URL'); return }
+    if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+      toast.error('Only valid HTTPS image URLs are accepted')
+      return
+    }
+    if (f.images.length >= 10) { toast.error('You can add up to 10 images'); return }
+    if (f.images.includes(url)) { toast.error('This image is already added'); return }
     setF(p => ({ ...p, images:[...p.images,url], imgUrl:'' }))
   }
-  const rmImg = i => setF(p => ({ ...p, images:p.images.filter((_,idx)=>idx!==i) }))
+  const rmImg = i => setF(p => { const removedUrl = p.images[i]; return { ...p, images:p.images.filter((_,idx)=>idx!==i), imageAssets:p.imageAssets.filter(asset => asset.url !== removedUrl) } })
+
+  const uploadImage = async event => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+      toast.error('Choose a JPEG, PNG or WebP image')
+      event.target.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Each image must be 5 MB or smaller')
+      event.target.value = ''
+      return
+    }
+    if (f.images.length >= 10) {
+      toast.error('You can add up to 10 images')
+      event.target.value = ''
+      return
+    }
+    setUploadingImage(true)
+    try {
+      const body = new FormData()
+      body.append('image', file)
+      const { data } = await API.post('/uploads/image', body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      const url = data?.image?.url
+      if (!url || !url.startsWith('https://')) throw new Error('Invalid image response')
+      setF(p => ({ ...p, images: p.images.includes(url) ? p.images : [...p.images, url], imageAssets: [...p.imageAssets.filter(asset => asset.id !== data.image.asset_id), { id: data.image.asset_id, url }] }))
+      toast.success('Image uploaded securely')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Image upload failed')
+    } finally {
+      setUploadingImage(false)
+      event.target.value = ''
+    }
+  }
 
   const validate = () => {
     const e = {}
@@ -54,10 +126,16 @@ export default function AddProperty() {
     try {
       const payload = { ...f, price:+f.price, bedrooms:f.bedrooms?+f.bedrooms:null, bathrooms:f.bathrooms?+f.bathrooms:null, area_sqft:f.area_sqft?+f.area_sqft:null, floor:f.floor?+f.floor:null, total_floors:f.total_floors?+f.total_floors:null, age_years:f.age_years?+f.age_years:null, parking:f.parking?+f.parking:null }
       delete payload.imgUrl
-      await API.post('/properties/add', payload)
-      toast.success('Property listed! 🎉')
+      payload.image_asset_ids = f.imageAssets.map(asset => asset.id)
+      if (isEditing) {
+        await API.put(`/properties/update/${id}`, payload)
+        toast.success('Property updated successfully')
+      } else {
+        await API.post('/properties/add', payload)
+        toast.success('Property listed! 🎉')
+      }
       navigate('/dashboard')
-    } catch (ex) { toast.error(ex.response?.data?.error || 'Failed to list') }
+    } catch (ex) { toast.error(ex.response?.data?.message || ex.response?.data?.error || (isEditing ? 'Failed to update property' : 'Failed to list property')) }
     finally { setLoading(false) }
   }
 
@@ -72,12 +150,14 @@ export default function AddProperty() {
     </div>
   )
 
+  if (loadingExisting) return <div style={{ minHeight:'60vh', display:'grid', placeItems:'center', color:'#8694aa' }}>Loading property…</div>
+
   return (
     <div style={{ background:'#f7f8fc', minHeight:'100vh', paddingTop:72 }}>
       <div style={{ maxWidth:780, margin:'0 auto', padding:'40px 24px' }}>
         <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}>
-          <span className="eyebrow" style={{ marginBottom:10, display:'inline-flex' }}>New Listing</span>
-          <h1 className="font-display" style={{ fontSize:'2.4rem', fontWeight:700, color:'#0a1628', marginBottom:32 }}>List Your Property</h1>
+          <span className="eyebrow" style={{ marginBottom:10, display:'inline-flex' }}>{isEditing ? 'Edit Listing' : 'New Listing'}</span>
+          <h1 className="font-display" style={{ fontSize:'2.4rem', fontWeight:700, color:'#0a1628', marginBottom:32 }}>{isEditing ? 'Update Your Property' : 'List Your Property'}</h1>
         </motion.div>
 
         {/* Steps */}
@@ -195,22 +275,30 @@ export default function AddProperty() {
                 </div>
                 {/* Images */}
                 <div>
-                  <label className="lbl">Property Images (URL)</label>
-                  <div style={{ display:'flex', gap:8, marginTop:4 }}>
-                    <input type="text" placeholder="https://images.unsplash.com/…" value={f.imgUrl}
+                  <label className="lbl">Upload Property Images (JPEG, PNG, WebP · max 5 MB each · up to 10)</label>
+                  <div style={{ display:'flex', gap:8, marginTop:4, flexWrap:'wrap' }}>
+                    <label className="btn btn-primary" style={{ padding:'11px 18px', borderRadius:14, cursor:uploadingImage?'wait':'pointer', opacity:uploadingImage?0.6:1, display:'inline-flex', alignItems:'center', gap:7 }}>
+                      <Plus size={15} /> {uploadingImage ? 'Uploading…' : 'Choose & Upload'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadImage}
+                        disabled={uploadingImage || f.images.length>=10} style={{ display:'none' }} />
+                    </label>
+                    <span style={{ alignSelf:'center', color:'#8694aa', fontSize:'0.78rem' }}>or add an existing HTTPS image URL</span>
+                  </div>
+                  <div style={{ display:'flex', gap:8, marginTop:8 }}>
+                    <input type="text" placeholder="https://example.com/property-photo.jpg" value={f.imgUrl}
                       onChange={e => s('imgUrl',e.target.value)}
                       onKeyDown={e => e.key==='Enter' && (e.preventDefault(), addImg())}
                       className="inp" style={{ flex:1, padding:'11px 14px', borderRadius:14 }} />
                     <motion.button whileTap={{ scale:0.95 }} onClick={addImg}
                       className="btn btn-primary" style={{ padding:'11px 18px', borderRadius:14, border:'none', cursor:'pointer', gap:5, flexShrink:0 }}>
-                      <Plus size={15} /> Add
+                      <Plus size={15} /> Add URL
                     </motion.button>
                   </div>
                   {f.images.length>0 && (
                     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(80px,1fr))', gap:8, marginTop:10 }}>
                       {f.images.map((url,i) => (
                         <div key={i} style={{ position:'relative', height:64, borderRadius:10, overflow:'hidden' }}>
-                          <img src={url} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} onError={e=>e.target.src='https://placehold.co/80x64/131318/555?text=img'} />
+                          <img src={url} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" style={{ width:'100%', height:'100%', objectFit:'cover' }} onError={e=>e.target.src='https://placehold.co/80x64/131318/555?text=img'} />
                           <button onClick={() => rmImg(i)} style={{ position:'absolute', top:3, right:3, width:18, height:18, borderRadius:'50%', background:'rgba(244,63,94,0.85)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:'#fff' }}>
                             <X size={10} />
                           </button>
@@ -281,7 +369,7 @@ export default function AddProperty() {
           ) : (
             <motion.button whileHover={{ scale:1.02 }} whileTap={{ scale:0.97 }} onClick={submit} disabled={loading}
               className="btn btn-primary" style={{ padding:'11px 28px', borderRadius:14, border:'none', cursor:loading?'not-allowed':'pointer', gap:8, opacity:loading?0.7:1 }}>
-              {loading ? <div style={{ width:16, height:16, borderRadius:'50%', border:'2px solid rgba(0,0,0,0.25)', borderTopColor:'#f7f8fc', animation:'spin 0.8s linear infinite' }} /> : <><Check size={15} /> Submit Listing</>}
+              {loading ? <div style={{ width:16, height:16, borderRadius:'50%', border:'2px solid rgba(0,0,0,0.25)', borderTopColor:'#f7f8fc', animation:'spin 0.8s linear infinite' }} /> : <><Check size={15} /> {isEditing ? 'Save Changes' : 'Submit Listing'}</>}
             </motion.button>
           )}
         </div>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
-import API from '../api/api'
+import API, { setCsrfTokens } from '../api/api'
 
 const AuthContext = createContext(null)
 
@@ -9,17 +9,12 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   const loadUser = useCallback(async () => {
-    if (!localStorage.getItem('token')) {
-      setUser(null)
-      setLoading(false)
-      return
-    }
     try {
+      const csrf = await API.get('/auth/csrf')
+      setCsrfTokens(csrf.data)
       const res = await API.get('/auth/me')
       setUser(res.data)
     } catch {
-      localStorage.removeItem('token')
-      localStorage.removeItem('refresh_token')
       setUser(null)
     } finally {
       setLoading(false)
@@ -30,23 +25,25 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const res = await API.post('/auth/login', { email, password })
-    localStorage.setItem('token', res.data.access_token)
-    localStorage.setItem('refresh_token', res.data.refresh_token)
+    setCsrfTokens(res.data)
     setUser(res.data.user)
     return res.data
   }
 
   const register = async (username, email, password) => {
+    // Signup now creates an unverified account and deliberately does not start a session.
     const res = await API.post('/auth/signup', { username, email, password })
-    localStorage.setItem('token', res.data.access_token)
-    localStorage.setItem('refresh_token', res.data.refresh_token)
-    setUser(res.data.user)
     return res.data
   }
 
-  const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('refresh_token')
+  const logout = async () => {
+    try {
+      await API.post('/auth/logout', {})
+    } catch {
+      // Clear the local UI even if the API is unavailable. Server-side token
+      // revocation remains authoritative when the logout request reaches it.
+    }
+    setCsrfTokens({})
     setUser(null)
     toast.success('Logged out successfully')
   }
