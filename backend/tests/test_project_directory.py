@@ -10,7 +10,7 @@ def _source():
     source = ProjectDataSource(
         code="test-source", name="Test source", source_type="partner",
         base_url="https://example.test/projects", terms_reviewed=True,
-        approval_status="approved",
+        enabled=True, approval_status="approved",
     )
     db.session.add(source)
     db.session.commit()
