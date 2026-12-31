@@ -100,7 +100,9 @@ Run the backend test suite against both SQLite and PostgreSQL after the schema u
 
 ### Test coverage boundary
 
-The current migration-safety regression test specifically protects the evidence-preserving downgrade behaviour of revision 0016. The normal backend fixtures create tables from ORM metadata, and the CI migration checks validate migration execution on clean SQLite/PostgreSQL databases. These checks do not by themselves prove adoption safety for a legacy EstateX database that may have been created or altered outside Alembic. A representative restored-database rehearsal remains a separate release gate.
+CI now runs an isolated populated-database rehearsal on both SQLite and PostgreSQL. The rehearsal upgrades from revision `0009_auth_token_version`, inserts representative legacy users before revision 0010, verifies that the historical verification backfill runs, inserts related legacy property/save/review/inquiry/revocation/image-asset rows at revision 0013, and upgrades through head `0020_partner_notification_outbox`. It checks that those fixture rows and key relationships survive and that the AIZAD project/partner tables exist. The migration-safety regression test also protects the evidence-preserving downgrade behaviour of revision 0016.
+
+This is meaningful migration regression coverage, but it is not a rehearsal of an actual historical EstateX database created or altered outside Alembic. It does not prove that such a database matches any migration baseline, nor validate unknown manual schema changes, production data quality, scale, extensions, or collation. A sanitized, representative restored-database adoption rehearsal remains a separate release gate.
 
 ## 5. Production change approval
 
