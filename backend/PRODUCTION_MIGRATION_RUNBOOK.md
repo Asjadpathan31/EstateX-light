@@ -32,6 +32,7 @@ The migration downgrade functions are schema-reversal operations, not a safe app
 | 0014_pune_project_directory | Drops ingestion runs, offers, development projects and source registry. |
 | 0018_partner_submissions | Drops private builder/owner partner submissions and review history. |
 | 0019_partner_notification_status | Removes notification delivery status, attempt timestamp and error details. |
+| 0020_partner_notification_outbox | Drops queued notification events, retry/lease state and delivery metadata. |
 
 This is not an exhaustive substitute for reviewing each migration's downgrade code before any controlled rollback. Treat every downgrade as potentially destructive. Do not downgrade to recover from a failed deployment. Stop, preserve logs and database state, and use the approved verified-backup restore/recovery procedure. A downgrade may be considered only in an isolated disposable rehearsal with explicit data-loss acceptance and a retained pre-test backup.
 
@@ -44,7 +45,7 @@ On a read-only connection to the source database, record:
 - Complete table and column inventory, including nullability and server-side defaults.
 - All indexes, unique constraints, foreign keys, check constraints, sequences and relevant triggers.
 - Row counts for business-critical tables and key relationship/orphan checks.
-- Every schema object and data transformation introduced by revisions 0001–0019, including objects that may have been created by historical `db.create_all()` calls.
+- Every schema object and data transformation introduced by revisions 0001–0020, including objects that may have been created by historical `db.create_all()` calls.
 - Any manually applied schema or data changes outside Alembic.
 
 Do not assume that a database is at the expected revision based only on application version. Compare the live schema with the full historical migration sequence, not only the current ORM models or the presence of the latest project tables.
@@ -77,7 +78,7 @@ flask --app run:app db upgrade
 flask --app run:app db current
 ```
 
-The final revision must be the repository head. Stop if the source revision is unknown, the migration graph is branched unexpectedly, or any migration reports an error. Do not use `stamp` to force the revision.
+The final revision must be the repository head (`0020_partner_notification_outbox` on this branch at the time this runbook was reviewed). Stop if the source revision is unknown, the migration graph is branched unexpectedly, or any migration reports an error. Do not use `stamp` to force the revision.
 
 ## 4. Verify data and schema after upgrade
 
@@ -86,14 +87,20 @@ Compare pre-upgrade and post-upgrade snapshots:
 - Existing users, properties, inquiries, appointments, moderation records and uploaded-asset metadata retain their expected row counts and key relationships.
 - New project directory tables exist: `project_data_sources`, `development_projects`, `project_offers`, `project_ingestion_runs`.
 - Partner intake table exists: `project_partner_submissions`.
+- Durable notification table exists: `partner_notification_outbox`, with its unique submission/event constraint and ready-event index.
 - `development_projects.source_checked_at` is nullable.
 - `project_offers.source_imported_at` exists and the old `source_checked_at` offer column is absent.
 - Project-source review foreign key points to `users.id` with the intended delete behaviour.
 - Partner-submission indexes and foreign key exist.
 - Partner-submission notification columns exist: `notification_status`, `notification_attempted_at`, and `notification_error` (migration `0019_partner_notification_status`).
+- Outbox lease and delivery columns exist: `available_at`, `locked_at`, `locked_by`, `attempt_count`, `last_error`, and `provider_message_id` (migration `0020_partner_notification_outbox`).
 - No unexpected nulls, duplicate keys, orphaned rows or failed constraints are introduced.
 
 Run the backend test suite against both SQLite and PostgreSQL after the schema upgrade. Exercise login, property listing, inquiry creation, admin moderation and partner submission/review using staging-only test accounts.
+
+### Test coverage boundary
+
+The current migration-safety regression test specifically protects the evidence-preserving downgrade behaviour of revision 0016. The normal backend fixtures create tables from ORM metadata, and the CI migration checks validate migration execution on clean SQLite/PostgreSQL databases. These checks do not by themselves prove adoption safety for a legacy EstateX database that may have been created or altered outside Alembic. A representative restored-database rehearsal remains a separate release gate.
 
 ## 5. Production change approval
 
@@ -110,4 +117,4 @@ Run the migration once through the approved release process. Monitor application
 
 ## Current AIZAD status
 
-This runbook is documentation only. It does not mean a production database has been provisioned, backed up, restored, migrated or tested. Migrations 0014–0019 still require validation against a sanitised, representative existing-database copy before production use.
+This runbook is documentation only. It does not mean a production database has been provisioned, backed up, restored, migrated or tested. Migrations 0014–0020 still require validation against a sanitised, representative existing-database copy before production use.
