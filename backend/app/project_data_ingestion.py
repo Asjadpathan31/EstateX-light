@@ -73,10 +73,10 @@ def _availability_checked_at(value, row):
 
 
 def ingest_projects_csv(csv_path, source_code, dry_run=False):
-    source = ProjectDataSource.query.filter_by(code=source_code, enabled=True).first()
+    source = ProjectDataSource.query.filter_by(code=source_code).first()
     if source is None:
-        raise ValueError(f"Enabled source '{source_code}' not found")
-    if not source.terms_reviewed or source.approval_status != "approved":
+        raise ValueError(f"Project data source '{source_code}' not found")
+    if not source.enabled or not source.terms_reviewed or source.approval_status != "approved":
         raise ValueError(
             f"Source '{source_code}' is not approved for ingestion; complete the terms review and admin approval first"
         )
