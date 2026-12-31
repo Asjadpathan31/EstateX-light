@@ -88,8 +88,9 @@ def verify_upgrade():
             text("SELECT email, is_verified, avatar_asset_id FROM users WHERE id = 101")
         ).one()
         assert seller.email == "legacy-seller@example.test"
+        # SQLite exposes BOOLEAN values as integers; PostgreSQL exposes bools.
         # Revision 0010 intentionally verifies accounts that predate enforced verification.
-        assert seller.is_verified is True
+        assert bool(seller.is_verified) is True
         assert seller.avatar_asset_id == 701
 
         assert connection.execute(
