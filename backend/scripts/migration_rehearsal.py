@@ -43,7 +43,7 @@ def seed_legacy_rows():
                  'seller', :stamp, FALSE, 0, 0),
                 (102, 'legacy-buyer', 'legacy-buyer@example.test', 'not-a-real-password',
                  'user', :stamp, FALSE, 0, 0)
-        """), {"stamp": STAMP})
+        """), {"stamp": STAMP.isoformat(sep=" ")})
         connection.execute(text("""
             INSERT INTO properties
                 (id, title, description, price, location, city, state, property_type,
