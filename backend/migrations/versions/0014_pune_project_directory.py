@@ -17,7 +17,7 @@ def upgrade():
         sa.Column("source_type", sa.String(30), nullable=False),
         sa.Column("base_url", sa.String(2048)),
         sa.Column("terms_reviewed", sa.Boolean(), nullable=False, server_default=sa.false()),
-        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.true()),
+        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
     )
