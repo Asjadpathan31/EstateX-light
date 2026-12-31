@@ -1,8 +1,8 @@
-"""Run an isolated populated-database upgrade rehearsal from revision 0013 to head.
+"""Run an isolated populated-database upgrade rehearsal from revision 0009 to head.
 
-This script is intentionally restricted to disposable databases. It creates the
-schema through Alembic, inserts representative legacy rows, upgrades to head,
-and verifies that the legacy data and relationships survive.
+This script is intentionally restricted to disposable databases. It seeds users
+before the historical verification migration, then seeds representative related
+legacy rows at revision 0013 and verifies the full upgrade to head.
 """
 import os
 import sys
@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from app import create_app, db
 from flask_migrate import upgrade
 
-START_REVISION = "0013_avatar_image_assets"
+START_REVISION = "0009_auth_token_version"
+LEGACY_FIXTURE_REVISION = "0013_avatar_image_assets"
 EXPECTED_HEAD = "0020_partner_notification_outbox"
 STAMP = datetime(2026, 1, 2, 3, 4, 5)
 
@@ -32,7 +33,7 @@ def require_disposable_database(database_url):
         raise RuntimeError("Only disposable SQLite or PostgreSQL rehearsal databases are supported.")
 
 
-def seed_legacy_rows():
+def seed_legacy_users():
     with db.engine.begin() as connection:
         connection.execute(text("""
             INSERT INTO users
@@ -44,6 +45,10 @@ def seed_legacy_rows():
                 (102, 'legacy-buyer', 'legacy-buyer@example.test', 'not-a-real-password',
                  'user', :stamp, FALSE, 0, 0)
         """), {"stamp": STAMP.isoformat(sep=" ")})
+
+
+def seed_legacy_relationships():
+    with db.engine.begin() as connection:
         connection.execute(text("""
             INSERT INTO properties
                 (id, title, description, price, location, city, state, property_type,
@@ -88,10 +93,15 @@ def verify_upgrade():
             text("SELECT email, is_verified, avatar_asset_id FROM users WHERE id = 101")
         ).one()
         assert seller.email == "legacy-seller@example.test"
-        # SQLite exposes BOOLEAN values as integers; PostgreSQL exposes bools.
-        # Revision 0010 intentionally verifies accounts that predate enforced verification.
+        # Revision 0010 must backfill pre-existing unverified accounts.
         assert bool(seller.is_verified) is True
         assert seller.avatar_asset_id == 701
+
+        buyer = connection.execute(
+            text("SELECT email, is_verified FROM users WHERE id = 102")
+        ).one()
+        assert buyer.email == "legacy-buyer@example.test"
+        assert bool(buyer.is_verified) is True
 
         assert connection.execute(
             text("SELECT user_id FROM properties WHERE id = 201")
@@ -138,10 +148,12 @@ def main():
     })
     with app.app_context():
         upgrade(revision=START_REVISION)
-        seed_legacy_rows()
+        seed_legacy_users()
+        upgrade(revision=LEGACY_FIXTURE_REVISION)
+        seed_legacy_relationships()
         upgrade(revision="head")
         verify_upgrade()
-    print("PASS: populated legacy database upgraded from 0013 to 0020; legacy rows and relationships survived.")
+    print("PASS: populated legacy database upgraded from 0009 to 0020; legacy rows and relationships survived.")
 
 
 if __name__ == "__main__":
