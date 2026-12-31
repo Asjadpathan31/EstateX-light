@@ -57,6 +57,16 @@ jobs:
         run: cd backend && DATABASE_URL=sqlite:////tmp/estatex_ci.db SECRET_KEY=ci-secret JWT_SECRET_KEY=ci-jwt-secret flask --app run:app db upgrade
       - name: Verify clean PostgreSQL database migrations
         run: cd backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5432/estatex_test SECRET_KEY=ci-secret JWT_SECRET_KEY=ci-jwt-secret flask --app run:app db upgrade
+      - name: Rehearse populated legacy upgrade on SQLite
+        run: |
+          rm -f /tmp/estatex_migration_rehearsal.db
+          cd backend
+          AIZAD_MIGRATION_REHEARSAL=1 DATABASE_URL=sqlite:////tmp/estatex_migration_rehearsal.db SECRET_KEY=ci-secret JWT_SECRET_KEY=ci-jwt-secret python scripts/migration_rehearsal.py
+      - name: Rehearse populated legacy upgrade on PostgreSQL
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE DATABASE estatex_migration_rehearsal"
+          cd backend
+          AIZAD_MIGRATION_REHEARSAL=1 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/estatex_migration_rehearsal SECRET_KEY=ci-secret JWT_SECRET_KEY=ci-jwt-secret python scripts/migration_rehearsal.py
       - name: Check SQLite schema matches SQLAlchemy models
         run: cd backend && DATABASE_URL=sqlite:////tmp/estatex_ci.db SECRET_KEY=ci-secret JWT_SECRET_KEY=ci-jwt-secret flask --app run:app db check
       - name: Check PostgreSQL schema matches SQLAlchemy models
