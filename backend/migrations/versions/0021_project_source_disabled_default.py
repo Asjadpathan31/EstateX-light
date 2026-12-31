@@ -3,7 +3,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0021_project_source_disabled_default"
+revision = "0021_source_disabled_default"
 down_revision = "0020_partner_notification_outbox"
 branch_labels = None
 depends_on = None
