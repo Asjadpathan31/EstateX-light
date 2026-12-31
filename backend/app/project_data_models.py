@@ -14,7 +14,7 @@ class ProjectDataSource(db.Model):
     source_type = db.Column(db.String(30), nullable=False)
     base_url = db.Column(db.String(2048))
     terms_reviewed = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
-    enabled = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    enabled = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     approval_status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending")
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at = db.Column(db.DateTime)
