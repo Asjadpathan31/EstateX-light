@@ -16,7 +16,7 @@ from flask_migrate import upgrade
 
 START_REVISION = "0009_auth_token_version"
 LEGACY_FIXTURE_REVISION = "0013_avatar_image_assets"
-EXPECTED_HEAD = "0020_partner_notification_outbox"
+EXPECTED_HEAD = "0021_source_disabled_default"
 STAMP = datetime(2026, 1, 2, 3, 4, 5)
 
 
@@ -153,7 +153,7 @@ def main():
         seed_legacy_relationships()
         upgrade(revision="head")
         verify_upgrade()
-    print("PASS: populated legacy database upgraded from 0009 to 0020; legacy rows and relationships survived.")
+    print("PASS: populated legacy database upgraded from 0009 to 0021; legacy rows and relationships survived.")
 
 
 if __name__ == "__main__":
