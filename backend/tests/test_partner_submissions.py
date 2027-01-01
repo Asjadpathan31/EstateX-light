@@ -1,7 +1,8 @@
+import json
 from datetime import datetime, timedelta
 
 from app import db
-from app.models import User
+from app.models import ModerationAuditLog, User
 from app.project_data_models import DevelopmentProject, ProjectPartnerSubmission, PartnerNotificationOutbox
 
 
@@ -118,13 +119,13 @@ def test_only_admin_can_review_partner_submissions(client, app):
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
         assert submission.status == "reviewed"
         assert submission.reviewed_by == admin_id
-        audit = db.session.query(__import__("app.models", fromlist=["ModerationAuditLog"]).ModerationAuditLog).filter_by(
+        audit = ModerationAuditLog.query.filter_by(
             entity_type="project_partner_submission",
             entity_id=submission_id,
             action="partner_submission_reviewed",
         ).one()
-        before = __import__("json").loads(audit.before_data)
-        after = __import__("json").loads(audit.after_data)
+        before = json.loads(audit.before_data)
+        after = json.loads(audit.after_data)
         assert before["status"] == "pending"
         assert before["reviewed_by"] is None
         assert before["reviewed_at"] is None
