@@ -236,8 +236,8 @@ def test_admin_can_review_project_sources_with_terms_gate(client, app):
     assert audit.status_code == 200
     approval_log = audit.get_json()["logs"][0]
     assert approval_log["action"] == "project_source_approved"
-    before = json.loads(approval_log["before_data"])
-    after = json.loads(approval_log["after_data"])
+    before = approval_log["before"]
+    after = approval_log["after"]
     assert before["terms_reviewed"] is True
     assert before["enabled"] is False
     assert after["terms_reviewed"] is True
