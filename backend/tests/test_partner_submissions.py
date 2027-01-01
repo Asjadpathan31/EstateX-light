@@ -118,6 +118,20 @@ def test_only_admin_can_review_partner_submissions(client, app):
         submission = db.session.get(ProjectPartnerSubmission, submission_id)
         assert submission.status == "reviewed"
         assert submission.reviewed_by == admin_id
+        audit = db.session.query(__import__("app.models", fromlist=["ModerationAuditLog"]).ModerationAuditLog).filter_by(
+            entity_type="project_partner_submission",
+            entity_id=submission_id,
+            action="partner_submission_reviewed",
+        ).one()
+        before = __import__("json").loads(audit.before_data)
+        after = __import__("json").loads(audit.after_data)
+        assert before["status"] == "pending"
+        assert before["reviewed_by"] is None
+        assert before["reviewed_at"] is None
+        assert after["status"] == "reviewed"
+        assert after["reviewed_by"] == admin_id
+        assert after["reviewed_at"] is not None
+        assert after["review_note"].startswith("Authority documents received")
 
 
 def test_partner_submission_outbox_is_transactional_and_admin_retry_requeues(client, app, monkeypatch):
