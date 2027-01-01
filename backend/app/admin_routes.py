@@ -351,7 +351,10 @@ def review_project_source(source_id):
         return jsonify({"message": "Data-use terms must be reviewed before approval"}), 409
     before = {
         "approval_status": source.approval_status,
+        "terms_reviewed": source.terms_reviewed,
+        "enabled": source.enabled,
         "reviewed_by": source.reviewed_by,
+        "reviewed_at": source.reviewed_at.isoformat() + "Z" if source.reviewed_at else None,
         "review_note": source.review_note,
     }
     source.approval_status = status
@@ -365,7 +368,10 @@ def review_project_source(source_id):
         before_data=json.dumps(before),
         after_data=json.dumps({
             "approval_status": source.approval_status,
+            "terms_reviewed": source.terms_reviewed,
+            "enabled": source.enabled,
             "reviewed_by": source.reviewed_by,
+            "reviewed_at": source.reviewed_at.isoformat() + "Z" if source.reviewed_at else None,
             "review_note": source.review_note,
         }),
     ))
