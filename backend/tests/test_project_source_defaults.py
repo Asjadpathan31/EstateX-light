@@ -49,4 +49,6 @@ def test_database_default_keeps_new_project_source_disabled(app):
             {"code": "default-disabled-database"},
         ).scalar_one()
 
-        assert enabled is False
+        # SQLite may return a textual server-default literal while PostgreSQL
+        # returns a native boolean; both represent the disabled state.
+        assert enabled in (False, 0, "false")
