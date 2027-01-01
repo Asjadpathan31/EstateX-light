@@ -31,10 +31,20 @@ jobs:
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
         run: |
-          if [ -z "$DATABASE_URL" ] || [ -z "$CLOUDINARY_CLOUD_NAME" ] || [ -z "$CLOUDINARY_API_KEY" ] || [ -z "$CLOUDINARY_API_SECRET" ]; then
-            echo "Skipped: configure DATABASE_URL and all three Cloudinary repository Actions secrets." | tee -a "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Skipped all maintenance: configure the DATABASE_URL repository Actions secret." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+
           python -m pip install --disable-pip-version-check -r requirements.txt
+
+          # Database token cleanup is independent of optional Cloudinary setup.
           flask --app run:app cleanup-account-action-tokens
-          flask --app run:app cleanup-uploaded-images
+
+          if [ -n "$CLOUDINARY_CLOUD_NAME" ] && [ -n "$CLOUDINARY_API_KEY" ] && [ -n "$CLOUDINARY_API_SECRET" ]; then
+            flask --app run:app cleanup-uploaded-images
+          else
+            echo "Image cleanup skipped: configure all three Cloudinary repository Actions secrets. Account-action token cleanup completed." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
