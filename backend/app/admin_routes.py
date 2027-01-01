@@ -459,18 +459,29 @@ def review_partner_submission(submission_id):
         return jsonify({"message": "Status must be reviewed or rejected"}), 400
     if not isinstance(note, str) or len(note) > 500:
         return jsonify({"message": "Note must be text of at most 500 characters"}), 400
-    before = {"status": submission.status, "review_note": submission.review_note}
+    before = {
+        "status": submission.status,
+        "review_note": submission.review_note,
+        "reviewed_by": submission.reviewed_by,
+        "reviewed_at": submission.reviewed_at.isoformat() + "Z" if submission.reviewed_at else None,
+    }
     submission.status = status
     submission.review_note = note.strip() or None
     submission.reviewed_by = admin.id
     submission.reviewed_at = datetime.utcnow()
+    after = {
+        "status": submission.status,
+        "review_note": submission.review_note,
+        "reviewed_by": submission.reviewed_by,
+        "reviewed_at": submission.reviewed_at.isoformat() + "Z",
+    }
     db.session.add(ModerationAuditLog(
         actor_id=admin.id,
         action="partner_submission_" + status,
         entity_type="project_partner_submission",
         entity_id=submission.id,
         before_data=json.dumps(before),
-        after_data=json.dumps({"status": status, "review_note": submission.review_note}),
+        after_data=json.dumps(after),
     ))
     db.session.commit()
     return jsonify({
