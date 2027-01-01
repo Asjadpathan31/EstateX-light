@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 from io import BytesIO
 
@@ -233,7 +234,18 @@ def test_admin_can_review_project_sources_with_terms_gate(client, app):
     assert approved.get_json()["source"]["enabled"] is True
     audit = client.get("/api/admin/audit-logs", headers=headers)
     assert audit.status_code == 200
-    assert audit.get_json()["logs"][0]["action"] == "project_source_approved"
+    approval_log = audit.get_json()["logs"][0]
+    assert approval_log["action"] == "project_source_approved"
+    before = json.loads(approval_log["before_data"])
+    after = json.loads(approval_log["after_data"])
+    assert before["terms_reviewed"] is True
+    assert before["enabled"] is False
+    assert after["terms_reviewed"] is True
+    assert after["enabled"] is True
+    assert after["approval_status"] == "approved"
+    assert after["reviewed_by"] is not None
+    assert after["reviewed_at"] is not None
+    assert after["review_note"] == "Terms reviewed"
 
 
 def test_admin_csv_upload_dry_run_and_ingestion(client, app):
