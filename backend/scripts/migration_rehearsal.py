@@ -16,7 +16,7 @@ from flask_migrate import upgrade
 
 START_REVISION = "0009_auth_token_version"
 LEGACY_FIXTURE_REVISION = "0013_avatar_image_assets"
-EXPECTED_HEAD = "0021_source_disabled_default"
+EXPECTED_HEAD = "0022_partner_notify_lease"
 STAMP = datetime(2026, 1, 2, 3, 4, 5)
 
 
