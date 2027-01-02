@@ -363,3 +363,102 @@ def test_property_image_asset_is_owner_bound_single_listing_and_detached_safely(
         assert detached.status == "pending"
         assert detached.cleanup_after is not None
         assert detached.cleanup_after >= datetime.utcnow() + timedelta(hours=23, minutes=59)
+
+
+def test_cleanup_fences_asset_before_cloudinary_delete_and_retries_sticky_claim(client, app, monkeypatch):
+    import cloudinary.uploader
+    from app.models import UploadedImageAsset
+    from datetime import datetime, timedelta
+
+    _cloudinary_config(app)
+    signup = client.post("/api/auth/signup", json={
+        "username": "Cleanup Race Owner",
+        "email": "cleanup-race-owner@example.com",
+        "password": "strongpass123",
+    }).get_json()
+    owner_id = signup["user"]["id"]
+
+    with app.app_context():
+        asset = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/property-images/cleanup-race",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/cleanup-race.png",
+            purpose="property",
+            status="pending",
+            cleanup_after=datetime.utcnow() - timedelta(minutes=1),
+        )
+        db.session.add(asset)
+        db.session.commit()
+        asset_id = asset.id
+
+    calls = []
+    def destroy(public_id, **kwargs):
+        calls.append(public_id)
+        return {"result": "error"} if len(calls) == 1 else {"result": "ok"}
+
+    monkeypatch.setattr(cloudinary.uploader, "destroy", destroy)
+    first = app.test_cli_runner().invoke(args=["cleanup-uploaded-images"])
+    assert first.exit_code == 0, first.output
+    with app.app_context():
+        asset = db.session.get(UploadedImageAsset, asset_id)
+        assert asset is not None
+        assert asset.status == "deleting"
+
+    second = app.test_cli_runner().invoke(args=["cleanup-uploaded-images"])
+    assert second.exit_code == 0, second.output
+    assert calls == [
+        "estatex/property-images/cleanup-race",
+        "estatex/property-images/cleanup-race",
+    ]
+    with app.app_context():
+        assert db.session.get(UploadedImageAsset, asset_id) is None
+
+
+def test_deleting_image_cannot_be_attached_as_property_or_avatar(client, app):
+    from app.models import UploadedImageAsset
+
+    signup = client.post("/api/auth/signup", json={
+        "username": "Deleting Asset Owner",
+        "email": "deleting-asset-owner@example.com",
+        "password": "strongpass123",
+    }).get_json()
+    token = signup["access_token"]
+    owner_id = signup["user"]["id"]
+    with app.app_context():
+        property_asset = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/property-images/deleting",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/deleting.png",
+            purpose="property",
+            status="deleting",
+        )
+        avatar_asset = UploadedImageAsset(
+            owner_id=owner_id,
+            public_id="estatex/profile-images/deleting",
+            secure_url="https://res.cloudinary.com/test-cloud/image/upload/avatar-deleting.png",
+            purpose="avatar",
+            status="deleting",
+        )
+        db.session.add_all([property_asset, avatar_asset])
+        db.session.commit()
+        property_asset_id, avatar_asset_id = property_asset.id, avatar_asset.id
+
+    headers = {"Authorization": f"Bearer {token}"}
+    property_response = client.post("/api/properties/add", headers=headers, json={
+        "title": "Deleting image should not attach",
+        "description": "A test listing for deletion fencing.",
+        "price": 3500000,
+        "location": "Baner",
+        "city": "Pune",
+        "property_type": "apartment",
+        "images": ["https://res.cloudinary.com/test-cloud/image/upload/deleting.png"],
+        "image_asset_ids": [property_asset_id],
+    })
+    assert property_response.status_code == 400
+
+    avatar_response = client.put(
+        "/api/users/profile",
+        headers=headers,
+        json={"avatar_asset_id": avatar_asset_id},
+    )
+    assert avatar_response.status_code == 400

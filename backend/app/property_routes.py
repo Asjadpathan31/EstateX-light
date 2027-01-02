@@ -163,11 +163,26 @@ def _attach_uploaded_assets(data, user_id, prop):
             old_asset.status = "pending"
             old_asset.cleanup_after = datetime.utcnow() + timedelta(hours=24)
 
+    # Conditional SQL updates fence the cleanup worker's pending -> deleting
+    # transition. Whichever transaction wins makes the other operation fail.
     for asset in assets:
-        asset.property_id = prop.id
-        asset.status = "attached"
-        asset.attached_at = datetime.utcnow()
-        asset.cleanup_after = None
+        attached = db.session.query(UploadedImageAsset).filter(
+            UploadedImageAsset.id == asset.id,
+            UploadedImageAsset.owner_id == user_id,
+            UploadedImageAsset.purpose == "property",
+            UploadedImageAsset.status.in_(("pending", "attached")),
+            db.or_(
+                UploadedImageAsset.property_id.is_(None),
+                UploadedImageAsset.property_id == prop.id,
+            ),
+        ).update({
+            "property_id": prop.id,
+            "status": "attached",
+            "attached_at": datetime.utcnow(),
+            "cleanup_after": None,
+        }, synchronize_session=False)
+        if attached != 1:
+            return "One or more uploaded images are being removed or are no longer available"
     return None
 
 

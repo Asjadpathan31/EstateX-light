@@ -46,7 +46,7 @@ def register_uploaded_image_cleanup(app):
                     UploadedImageAsset.created_at <= abandoned_before,
                 ),
             ),
-        ).order_by(UploadedImageAsset.created_at.asc()).limit(100).all()
+        ).order_by(UploadedImageAsset.created_at.asc()).all()
 
         deleted = 0
         retry = 0

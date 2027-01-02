@@ -58,12 +58,22 @@ def update_profile():
         if previous_avatar and (avatar_asset is None or previous_avatar.id != avatar_asset.id):
             previous_avatar.status = "pending"
             previous_avatar.cleanup_after = datetime.utcnow() + timedelta(hours=24)
+        if avatar_asset:
+            attached = db.session.query(UploadedImageAsset).filter(
+                UploadedImageAsset.id == avatar_asset.id,
+                UploadedImageAsset.owner_id == user.id,
+                UploadedImageAsset.purpose == "avatar",
+                UploadedImageAsset.status.in_(("pending", "attached")),
+            ).update({
+                "status": "attached",
+                "attached_at": datetime.utcnow(),
+                "cleanup_after": None,
+            }, synchronize_session=False)
+            if attached != 1:
+                db.session.rollback()
+                return jsonify({"message": "Avatar image is being removed or is no longer available"}), 409
         user.avatar_asset_id = avatar_asset.id if avatar_asset else None
         user.avatar = avatar_asset.secure_url if avatar_asset else None
-        if avatar_asset:
-            avatar_asset.status = "attached"
-            avatar_asset.attached_at = datetime.utcnow()
-            avatar_asset.cleanup_after = None
     elif "avatar" in data:
         value = data["avatar"]
         if value is not None:
