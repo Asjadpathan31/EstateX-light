@@ -35,6 +35,7 @@ def test_outbox_worker_sends_due_event_and_updates_submission(app, monkeypatch):
         assert result == {"sent": 1, "retry": 0, "dead_letter": 0, "missing_submission": 0}
         assert event.status == "sent" and event.attempt_count == 1
         assert event.locked_at is None and event.locked_by is None
+        assert event.lease_token is None
         assert submission.notification_status == "sent"
         assert calls == [submission.id]
 
