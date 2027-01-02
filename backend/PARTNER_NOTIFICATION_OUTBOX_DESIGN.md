@@ -77,14 +77,15 @@ The practical target is durable, at-least-once notification delivery with idempo
 
 ## Repository implementation checkpoint
 
-The first additive implementation stage now exists on the production-foundation branch:
+The additive implementation now exists on the production-foundation branch:
 
 - ORM model `PartnerNotificationOutbox` with a unique submission/event constraint and ready-queue index.
 - Alembic revision `0020_partner_notification_outbox`.
 - Bounded CLI worker command: `flask --app run:app process-partner-notification-outbox`.
-- PostgreSQL row claims use `FOR UPDATE SKIP LOCKED`; leases recover abandoned `sending` events.
+- Claims use portable conditional updates; leases recover abandoned `sending` events.
+- A unique per-claim lease token fences stale workers, including when a worker identifier is reused. The follow-on Alembic revision is ordered after the existing source-default revision.
 - Retry backoff, maximum attempts, dead-letter handling, and tests for success/retry/disabled-recipient/lease-recovery paths.
 
 **Current operational boundary:** the public partner-submission route now inserts the outbox event in the same transaction as the submission, and the admin retry endpoint queues/requeues outbox events. The worker is implemented and covered by the current CI suite, but it is not scheduled in `render.yaml`; configure and monitor a hosted scheduled job before enabling production partner intake. No live SMTP delivery has been verified.
 
-**Reliability review item:** the current lease finalization compares the `locked_by` worker identifier. A unique per-claim lease token should replace or supplement this identifier so a delayed worker cannot finalize a later claim if the same worker identifier is reused after lease recovery. Keep the documented at-least-once delivery guarantee: generic SMTP cannot provide exactly-once delivery across the SMTP/database boundary.
+**Reliability boundary:** lease finalization checks both the worker identifier and unique per-claim lease token, preventing a delayed worker from finalizing a later claim even if the worker identifier is reused. Generic SMTP still provides at-least-once delivery, not exactly-once delivery, across the SMTP/database boundary.
