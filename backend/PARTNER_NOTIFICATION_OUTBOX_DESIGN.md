@@ -2,7 +2,7 @@
 
 ## Status
 
-Design proposal only. This document does not add an outbox table, worker, scheduler, or change runtime delivery. The current synchronous SMTP path remains in place until an implementation is separately reviewed and tested.
+Implemented on the production-foundation branch, with exact-head CI passing at the currently reviewed checkpoint. The submission route writes the private submission and its outbox event in one transaction; SMTP delivery runs through the separate bounded CLI worker. Production scheduling and live delivery verification remain deployment gates.
 
 ## Why change
 
@@ -85,4 +85,6 @@ The first additive implementation stage now exists on the production-foundation 
 - PostgreSQL row claims use `FOR UPDATE SKIP LOCKED`; leases recover abandoned `sending` events.
 - Retry backoff, maximum attempts, dead-letter handling, and tests for success/retry/disabled-recipient/lease-recovery paths.
 
-**Important staging boundary:** the public partner-submission route still uses the existing synchronous notification function and does not yet insert outbox events. The outbox worker is therefore dormant until the next integration stage atomically creates an outbox event with each submission and moves admin retry/status views to the outbox. Do not schedule the CLI worker or remove the existing notification flow yet. The new migration and tests have not yet been confirmed by CI in this checkpoint.
+**Current operational boundary:** the public partner-submission route now inserts the outbox event in the same transaction as the submission, and the admin retry endpoint queues/requeues outbox events. The worker is implemented and covered by the current CI suite, but it is not scheduled in `render.yaml`; configure and monitor a hosted scheduled job before enabling production partner intake. No live SMTP delivery has been verified.
+
+**Reliability review item:** the current lease finalization compares the `locked_by` worker identifier. A unique per-claim lease token should replace or supplement this identifier so a delayed worker cannot finalize a later claim if the same worker identifier is reused after lease recovery. Keep the documented at-least-once delivery guarantee: generic SMTP cannot provide exactly-once delivery across the SMTP/database boundary.
