@@ -1,6 +1,7 @@
 """Durable, at-least-once worker for AIZAD partner submission email alerts."""
 import os
 import socket
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import and_, or_, update
@@ -53,8 +54,9 @@ def claim_partner_notification_events(limit=25, now=None, worker_id=None):
         PartnerNotificationOutbox.id.asc(),
     ).limit(limit).all()
 
-    claimed_ids = []
+    claimed_events = []
     for event_id, submission_id in candidates:
+        lease_token = uuid.uuid4().hex
         result = db.session.execute(
             update(PartnerNotificationOutbox)
             .where(PartnerNotificationOutbox.id == event_id, ready)
@@ -62,6 +64,7 @@ def claim_partner_notification_events(limit=25, now=None, worker_id=None):
                 status="sending",
                 locked_at=now,
                 locked_by=worker_id,
+                lease_token=lease_token,
                 attempt_count=PartnerNotificationOutbox.attempt_count + 1,
                 last_error=None,
             )
@@ -80,9 +83,9 @@ def claim_partner_notification_events(limit=25, now=None, worker_id=None):
                 )
                 .execution_options(synchronize_session=False)
             )
-            claimed_ids.append(event_id)
+            claimed_events.append((event_id, lease_token))
     db.session.commit()
-    return claimed_ids
+    return claimed_events
 
 
 def process_partner_notification_batch(limit=25, now=None, worker_id=None):
@@ -94,9 +97,10 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
     )
 
     results = {"sent": 0, "retry": 0, "dead_letter": 0, "missing_submission": 0}
-    for event_id in claimed_ids:
+    for event_id, lease_token in claimed_events:
         event = db.session.get(PartnerNotificationOutbox, event_id)
-        if event is None or event.status != "sending" or event.locked_by != worker_id:
+        if (event is None or event.status != "sending"
+                or event.locked_by != worker_id or event.lease_token != lease_token):
             continue
         submission = db.session.get(ProjectPartnerSubmission, event.submission_id)
         if submission is None:
@@ -147,6 +151,7 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
                 PartnerNotificationOutbox.id == event_id,
                 PartnerNotificationOutbox.status == "sending",
                 PartnerNotificationOutbox.locked_by == worker_id,
+                PartnerNotificationOutbox.lease_token == lease_token,
             )
             .values(
                 status=event_status,
@@ -154,6 +159,7 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
                 last_error=event_error,
                 locked_at=None,
                 locked_by=None,
+                lease_token=None,
             )
             .execution_options(synchronize_session=False)
         )
