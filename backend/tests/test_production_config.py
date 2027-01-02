@@ -17,8 +17,8 @@ REQUIRED_ENV_KEYS = (
 )
 
 PRODUCTION_ENV = {
-    "SECRET_KEY": "production-secret-for-test",
-    "JWT_SECRET_KEY": "production-jwt-secret-for-test",
+    "SECRET_KEY": "production-secret-for-test-value-at-least-32",
+    "JWT_SECRET_KEY": "production-jwt-secret-for-test-value-at-least-32",
     "DATABASE_URL": "postgresql://estatex:password@db.example.com/estatex",
     "FRONTEND_BASE_URL": "https://estatex.example.com",
     "FRONTEND_ORIGINS": "https://estatex.example.com",
@@ -75,4 +75,27 @@ def test_render_rejects_http_frontend_origin(monkeypatch):
     monkeypatch.setenv("FRONTEND_ORIGINS", "http://estatex.example.com")
 
     with pytest.raises(RuntimeError, match="FRONTEND_ORIGINS.*HTTPS"):
+        create_app()
+
+def test_render_rejects_short_production_secrets(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("SECRET_KEY", "too-short")
+
+    with pytest.raises(RuntimeError, match="at least 32 characters"):
+        create_app()
+
+
+def test_render_requires_distinct_production_secrets(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("JWT_SECRET_KEY", PRODUCTION_ENV["SECRET_KEY"])
+
+    with pytest.raises(RuntimeError, match="must be different"):
+        create_app()
+
+
+def test_render_rejects_builtin_development_secret(monkeypatch):
+    _configure_production_env(monkeypatch)
+    monkeypatch.setenv("SECRET_KEY", "local-only-change-before-deploy")
+
+    with pytest.raises(RuntimeError, match="built-in local development secrets"):
         create_app()
