@@ -1,3 +1,8 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+
 import pytest
 
 from app import create_app
@@ -99,3 +104,43 @@ def test_render_rejects_builtin_development_secret(monkeypatch):
 
     with pytest.raises(RuntimeError, match="built-in local development secrets"):
         create_app()
+
+
+
+def _run_demo_seed_with_env(overrides):
+    env = os.environ.copy()
+    for key in ("AIZAD_ALLOW_DEMO_SEED", "RENDER", "DATABASE_URL"):
+        env.pop(key, None)
+    env.update(overrides)
+    seed_script = Path(__file__).resolve().parents[1] / "seed.py"
+    return subprocess.run(
+        [sys.executable, str(seed_script)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+
+def test_demo_seed_requires_explicit_opt_in():
+    result = _run_demo_seed_with_env({})
+    assert result.returncode != 0
+    assert "AIZAD_ALLOW_DEMO_SEED=true" in result.stderr
+
+
+def test_demo_seed_is_blocked_on_render_even_with_opt_in():
+    result = _run_demo_seed_with_env({
+        "AIZAD_ALLOW_DEMO_SEED": "true",
+        "RENDER": "true",
+    })
+    assert result.returncode != 0
+    assert "disabled on hosted Render" in result.stderr
+
+
+def test_demo_seed_is_restricted_to_sqlite():
+    result = _run_demo_seed_with_env({
+        "AIZAD_ALLOW_DEMO_SEED": "true",
+        "DATABASE_URL": "postgresql://example.invalid/aizad",
+    })
+    assert result.returncode != 0
+    assert "local SQLite" in result.stderr
