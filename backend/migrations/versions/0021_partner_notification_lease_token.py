@@ -2,7 +2,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0022_partner_notification_lease_token"
+revision = "0022_partner_notify_lease"
 down_revision = "0021_source_disabled_default"
 branch_labels = None
 depends_on = None
