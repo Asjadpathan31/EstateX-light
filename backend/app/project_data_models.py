@@ -217,6 +217,7 @@ class PartnerNotificationOutbox(db.Model):
     available_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     locked_at = db.Column(db.DateTime)
     locked_by = db.Column(db.String(120))
+    lease_token = db.Column(db.String(64), unique=True)
     last_error = db.Column(db.String(300))
     provider_message_id = db.Column(db.String(200))
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
