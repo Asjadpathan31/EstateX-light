@@ -30,16 +30,15 @@ def register_uploaded_image_cleanup(app):
         )
         now = datetime.utcnow()
         abandoned_before = now - timedelta(hours=24)
-        # A stale status must never override a live association. Protect both
-        # property links and the user's active avatar foreign-key reference.
         active_avatar_reference = db.exists().where(
             User.avatar_asset_id == UploadedImageAsset.id
         )
         candidates = UploadedImageAsset.query.filter(
-            UploadedImageAsset.status == "pending",
+            UploadedImageAsset.status.in_(("pending", "deleting")),
             UploadedImageAsset.property_id.is_(None),
             ~active_avatar_reference,
             db.or_(
+                UploadedImageAsset.status == "deleting",
                 UploadedImageAsset.cleanup_after <= now,
                 db.and_(
                     UploadedImageAsset.cleanup_after.is_(None),
@@ -51,6 +50,22 @@ def register_uploaded_image_cleanup(app):
         deleted = 0
         retry = 0
         for asset in candidates:
+            # Claim pending assets in the database before making the external
+            # delete call. Attach operations only accept pending/attached, so
+            # a claimed asset can never be reattached while deletion is in flight.
+            if asset.status == "pending":
+                claimed = db.session.query(UploadedImageAsset).filter(
+                    UploadedImageAsset.id == asset.id,
+                    UploadedImageAsset.status == "pending",
+                    UploadedImageAsset.property_id.is_(None),
+                    ~db.exists().where(User.avatar_asset_id == UploadedImageAsset.id),
+                ).update({"status": "deleting"}, synchronize_session=False)
+                if claimed != 1:
+                    db.session.rollback()
+                    continue
+                db.session.commit()
+                db.session.expire_all()
+
             try:
                 result = cloudinary.uploader.destroy(
                     asset.public_id,
@@ -59,17 +74,23 @@ def register_uploaded_image_cleanup(app):
                 )
                 status = result.get("result") if isinstance(result, dict) else None
                 if status not in ("ok", "not found"):
-                    asset.cleanup_after = now + timedelta(hours=1)
                     retry += 1
                     continue
-                db.session.delete(asset)
-                deleted += 1
+
+                removed = db.session.query(UploadedImageAsset).filter(
+                    UploadedImageAsset.id == asset.id,
+                    UploadedImageAsset.status == "deleting",
+                    UploadedImageAsset.property_id.is_(None),
+                    ~db.exists().where(User.avatar_asset_id == UploadedImageAsset.id),
+                ).delete(synchronize_session=False)
+                if removed:
+                    deleted += 1
+                db.session.commit()
             except Exception:
+                db.session.rollback()
                 current_app.logger.exception(
                     "Cloudinary cleanup failed for uploaded image asset %s", asset.id
                 )
-                asset.cleanup_after = now + timedelta(hours=1)
                 retry += 1
 
-        db.session.commit()
         print(f"Deleted {deleted} uploaded image assets; {retry} scheduled for retry.")
