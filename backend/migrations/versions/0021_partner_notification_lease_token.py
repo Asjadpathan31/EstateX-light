@@ -9,21 +9,14 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column(
-        "partner_notification_outbox",
-        sa.Column("lease_token", sa.String(length=64), nullable=True),
-    )
-    op.create_unique_constraint(
-        "uq_partner_notification_lease_token",
-        "partner_notification_outbox",
-        ["lease_token"],
-    )
+    with op.batch_alter_table("partner_notification_outbox") as batch_op:
+        batch_op.add_column(sa.Column("lease_token", sa.String(length=64), nullable=True))
+        batch_op.create_unique_constraint(
+            "uq_partner_notification_lease_token", ["lease_token"]
+        )
 
 
 def downgrade():
-    op.drop_constraint(
-        "uq_partner_notification_lease_token",
-        "partner_notification_outbox",
-        type_="unique",
-    )
-    op.drop_column("partner_notification_outbox", "lease_token")
+    with op.batch_alter_table("partner_notification_outbox") as batch_op:
+        batch_op.drop_constraint("uq_partner_notification_lease_token", type_="unique")
+        batch_op.drop_column("lease_token")
