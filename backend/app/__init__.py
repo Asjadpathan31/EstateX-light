@@ -61,6 +61,16 @@ def create_app(test_config=None):
         missing = [key for key in required if not os.getenv(key)]
         if missing:
             raise RuntimeError("Missing required production environment variables: " + ", ".join(missing))
+
+        secret_key = os.getenv("SECRET_KEY", "")
+        jwt_secret_key = os.getenv("JWT_SECRET_KEY", "")
+        if len(secret_key) < 32 or len(jwt_secret_key) < 32:
+            raise RuntimeError("Production SECRET_KEY and JWT_SECRET_KEY must each contain at least 32 characters.")
+        if secret_key == jwt_secret_key:
+            raise RuntimeError("Production SECRET_KEY and JWT_SECRET_KEY must be different values.")
+        if secret_key == Config.SECRET_KEY or jwt_secret_key == Config.JWT_SECRET_KEY:
+            raise RuntimeError("Production must not use the built-in local development secrets.")
+
         if os.getenv("DATABASE_URL", "").startswith("sqlite"):
             raise RuntimeError("Production requires a persistent PostgreSQL DATABASE_URL; SQLite is not supported.")
         if not os.getenv("FRONTEND_BASE_URL", "").startswith("https://"):
