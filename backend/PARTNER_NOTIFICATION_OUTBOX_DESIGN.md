@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented on the production-foundation branch, with exact-head CI passing at the currently reviewed checkpoint. The submission route writes the private submission and its outbox event in one transaction; SMTP delivery runs through the separate bounded CLI worker. Production scheduling and live delivery verification remain deployment gates.
+Implemented on the production-foundation branch. The latest lease-token and migration-ordering changes are awaiting exact-head CI verification. The submission route writes the private submission and its outbox event in one transaction; SMTP delivery runs through the separate bounded CLI worker. Production scheduling and live delivery verification remain deployment gates.
 
 ## Why change
 
