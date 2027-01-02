@@ -92,7 +92,7 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
     """Claim and process a bounded batch using portable atomic database updates."""
     now = now or datetime.utcnow()
     worker_id = (worker_id or f"{socket.gethostname()}:{os.getpid()}")[:120]
-    claimed_ids = claim_partner_notification_events(
+    claimed_events = claim_partner_notification_events(
         limit=limit, now=now, worker_id=worker_id
     )
 
