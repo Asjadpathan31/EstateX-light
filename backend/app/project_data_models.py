@@ -207,6 +207,7 @@ class PartnerNotificationOutbox(db.Model):
     __tablename__ = "partner_notification_outbox"
     __table_args__ = (
         db.UniqueConstraint("submission_id", "event_type", name="uq_partner_notification_submission_event"),
+        db.UniqueConstraint("lease_token", name="uq_partner_notification_lease_token"),
         db.Index("ix_partner_notification_ready", "status", "available_at", "id"),
     )
     id = db.Column(db.Integer, primary_key=True)
@@ -217,7 +218,7 @@ class PartnerNotificationOutbox(db.Model):
     available_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     locked_at = db.Column(db.DateTime)
     locked_by = db.Column(db.String(120))
-    lease_token = db.Column(db.String(64), unique=True)
+    lease_token = db.Column(db.String(64))
     last_error = db.Column(db.String(300))
     provider_message_id = db.Column(db.String(200))
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
