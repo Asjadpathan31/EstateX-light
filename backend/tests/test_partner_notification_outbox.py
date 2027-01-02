@@ -129,11 +129,12 @@ def test_outbox_claim_is_exclusive_without_select_for_update(app):
         )
 
         event = db.session.get(PartnerNotificationOutbox, event_id)
-        assert first_claim == [event_id]
+        assert [claimed_id for claimed_id, _ in first_claim] == [event_id]
         assert second_claim == []
         submission = db.session.get(ProjectPartnerSubmission, event.submission_id)
         assert event.status == "sending"
         assert event.locked_by == "worker-one"
+        assert event.lease_token
         assert event.attempt_count == 1
         assert submission.notification_status == "sending"
         assert submission.notification_attempted_at == fixed_now
@@ -172,4 +173,45 @@ def test_stale_worker_cannot_finalize_reclaimed_event(app, monkeypatch):
         assert result["sent"] == 0
         assert event.status == "sending"
         assert event.locked_by == "newer-worker"
+        assert event.lease_token
         assert submission.notification_status == "sending"
+
+
+
+def test_reused_worker_id_cannot_finalize_previous_lease(app, monkeypatch):
+    from sqlalchemy import update
+
+    with app.app_context():
+        submission = _submission()
+        db.session.add(submission)
+        db.session.flush()
+        event = PartnerNotificationOutbox(submission_id=submission.id)
+        db.session.add(event)
+        db.session.commit()
+        event_id = event.id
+
+    def reclaim_with_same_worker_id(submission):
+        old_token = db.session.get(PartnerNotificationOutbox, event_id).lease_token
+        db.session.execute(
+            update(PartnerNotificationOutbox)
+            .where(PartnerNotificationOutbox.id == event_id)
+            .values(
+                locked_by="reused-worker",
+                lease_token="new-lease-token",
+                locked_at=datetime.utcnow(),
+            )
+        )
+        db.session.commit()
+        return "sent", None
+
+    monkeypatch.setattr(
+        "app.partner_notification_outbox.send_partner_submission_notification",
+        reclaim_with_same_worker_id,
+    )
+    with app.app_context():
+        result = process_partner_notification_batch(worker_id="reused-worker")
+        event = db.session.get(PartnerNotificationOutbox, event_id)
+        assert result["sent"] == 0
+        assert event.status == "sending"
+        assert event.locked_by == "reused-worker"
+        assert event.lease_token == "new-lease-token"
