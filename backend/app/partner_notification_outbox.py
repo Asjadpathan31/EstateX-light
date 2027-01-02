@@ -108,6 +108,7 @@ def process_partner_notification_batch(limit=25, now=None, worker_id=None):
             event.last_error = "Partner submission no longer exists"
             event.locked_at = None
             event.locked_by = None
+            event.lease_token = None
             results["missing_submission"] += 1
             db.session.commit()
             continue
