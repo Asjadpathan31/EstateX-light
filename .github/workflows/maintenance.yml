@@ -1,0 +1,50 @@
+name: EstateX Free Maintenance
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: estatex-maintenance
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Run daily maintenance
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Skipped all maintenance: configure the DATABASE_URL repository Actions secret." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          python -m pip install --disable-pip-version-check -r requirements.txt
+
+          # Database token cleanup is independent of optional Cloudinary setup.
+          flask --app run:app cleanup-account-action-tokens
+
+          if [ -n "$CLOUDINARY_CLOUD_NAME" ] && [ -n "$CLOUDINARY_API_KEY" ] && [ -n "$CLOUDINARY_API_SECRET" ]; then
+            flask --app run:app cleanup-uploaded-images
+          else
+            echo "Image cleanup skipped: configure all three Cloudinary repository Actions secrets. Account-action token cleanup completed." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

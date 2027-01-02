@@ -1,5 +1,17 @@
-"""Run once: python seed.py"""
+"""Run once locally: AIZAD_ALLOW_DEMO_SEED=true python seed.py.
+
+This script creates fictional demo accounts and listings. It must never run
+against a hosted service or a non-SQLite database.
+"""
 import sys, os
+
+if os.getenv("RENDER", "").lower() == "true":
+    raise SystemExit("Demo seeding is disabled on hosted Render deployments.")
+if os.getenv("AIZAD_ALLOW_DEMO_SEED") != "true":
+    raise SystemExit("Set AIZAD_ALLOW_DEMO_SEED=true to explicitly enable local demo seeding.")
+database_url = os.getenv("DATABASE_URL", "sqlite:///estatex.db").lower()
+if not database_url.startswith("sqlite:"):
+    raise SystemExit("Demo seeding is restricted to a local SQLite database.")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app import create_app, db
 from app.models import User, Property

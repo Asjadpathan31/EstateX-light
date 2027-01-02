@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, useInView } from 'framer-motion'
-import { Search, MapPin, ArrowRight, Shield, TrendingUp, Star, Award, ChevronDown } from 'lucide-react'
+import { Search, MapPin, ArrowRight, Heart, Building2, ListChecks, ChevronDown } from 'lucide-react'
 import API from '../api/api'
 import PropertyCard from '../components/PropertyCard'
 
@@ -18,12 +18,11 @@ function Count({ to, suffix = '' }) {
   return <span ref={ref}>{val.toLocaleString('en-IN')}{suffix}</span>
 }
 
-const STATS  = [{ v:300,s:'+',l:'Properties Listed' },{ v:8500,s:'+',l:'Happy Families' },{ v:50,s:'+',l:'Cities Covered' },{ v:2000,s:' Cr+',l:'Deals Closed (₹)' }]
 const FEATS  = [
-  { I:Shield,    t:'Verified Listings',d:'Every property manually verified by our expert team before listing.' },
-  { I:TrendingUp,t:'Price Analytics',  d:'Real-time price trends and neighbourhood insights at your fingertips.' },
-  { I:Star,      t:'Premium Support',  d:'Dedicated relationship managers available 7 days a week.' },
-  { I:Award,     t:'RERA Compliant',   d:'All projects verified for RERA compliance to protect your investment.' },
+  { I:Building2, t:'Property Listings', d:'Explore available properties for sale and rent with detailed listing information.' },
+  { I:Search,    t:'Property Search',   d:'Narrow your search by location, property type, budget, and other details.' },
+  { I:Heart,     t:'Saved Favourites',  d:'Save properties to your account and revisit your shortlist later.' },
+  { I:ListChecks,t:'Listing Management',d:'Create, update, and manage the property listings you publish.' },
 ]
 const CITIES = [
   { city:'Mumbai',    img:'https://images.unsplash.com/photo-1529253355930-ddbe423a2ac7?w=600&q=85' },
@@ -40,9 +39,11 @@ export default function Home() {
   const [tab, setTab]           = useState('sell')
   const [featured, setFeatured] = useState([])
   const [loadingF, setLoadingF] = useState(true)
+  const [stats, setStats] = useState({ total:0, for_sale:0, for_rent:0, cities:0 })
 
   useEffect(() => {
     API.get('/properties/featured').then(r=>setFeatured(r.data)).catch(()=>{}).finally(()=>setLoadingF(false))
+    API.get('/properties/stats').then(r=>setStats(r.data)).catch(()=>{})
   }, [])
 
   const handleSearch = e => { e.preventDefault(); navigate(`/properties?search=${encodeURIComponent(search)}&listing_type=${tab}`) }
@@ -52,7 +53,7 @@ export default function Home() {
       {/* HERO */}
       <section style={{ position:'relative',minHeight:'100vh',display:'flex',alignItems:'center',overflow:'hidden',background:'#fff' }}>
         <div style={{ position:'absolute',top:0,right:0,bottom:0,width:'50%',overflow:'hidden' }} className="hero-img-panel">
-          <motion.img initial={{ scale:1.1 }} animate={{ scale:1 }} transition={{ duration:1.5,ease:[0.22,1,0.36,1] }}
+          <motion.img initial={{ scale:1.1 }} animate={{ scale:1 }} transition={{ duration:1.5,ease:[0.22,1,0.36,1] }} referrerPolicy="no-referrer" fetchPriority="high"
             src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1200&q=90" alt="hero"
             style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }}/>
           <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,rgba(255,255,255,0.95) 0%,rgba(255,255,255,0.15) 40%,transparent 65%)' }}/>
@@ -70,7 +71,7 @@ export default function Home() {
             </motion.h1>
             <motion.p initial={{ opacity:0,y:18 }} animate={{ opacity:1,y:0 }} transition={{ delay:0.22 }}
               style={{ fontSize:'1.05rem',color:'#4a5568',maxWidth:480,lineHeight:1.75,marginBottom:38 }}>
-              300+ verified properties across 15 cities. From studios to sprawling villas — your perfect home is one search away.
+              Search available properties for sale and rent. Compare listing details and discover places that match your needs.
             </motion.p>
             <motion.div initial={{ opacity:0,y:26 }} animate={{ opacity:1,y:0 }} transition={{ delay:0.32 }}
               style={{ background:'#fff',borderRadius:20,padding:10,boxShadow:'0 8px 40px rgba(10,22,40,0.12)',border:'1px solid #e4e8f0',maxWidth:580 }}>
@@ -118,7 +119,7 @@ export default function Home() {
       <section style={{ background:'#0a1628',padding:'52px 24px' }}>
         <div style={{ maxWidth:1320,margin:'0 auto' }}>
           <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:28,textAlign:'center' }}>
-            {STATS.map((s,i) => (
+            {[{ v:stats.total,s:'',l:'Active Listings' },{ v:stats.for_sale,s:'',l:'For Sale' },{ v:stats.for_rent,s:'',l:'For Rent' },{ v:stats.cities,s:'',l:'Cities With Listings' }].map((s,i) => (
               <motion.div key={s.l} initial={{ opacity:0,y:16 }} whileInView={{ opacity:1,y:0 }} viewport={{ once:true }} transition={{ delay:i*0.1 }}>
                 <p className="font-display" style={{ fontSize:'2.6rem',fontWeight:900,color:'#d4a843',lineHeight:1 }}><Count to={s.v} suffix={s.s}/></p>
                 <p style={{ fontSize:'0.82rem',color:'rgba(255,255,255,0.5)',marginTop:6 }}>{s.l}</p>
@@ -169,13 +170,13 @@ export default function Home() {
         <div style={{ maxWidth:1320,margin:'0 auto' }}>
           <div style={{ textAlign:'center',marginBottom:48 }}>
             <span className="eyebrow" style={{ marginBottom:12,justifyContent:'center',display:'inline-flex' }}>Browse by Location</span>
-            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>Properties Across India</h2>
+            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>Search Properties by City</h2>
           </div>
           <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(185px,1fr))',gap:16 }}>
             {CITIES.map((c,i) => (
               <motion.div key={c.city} initial={{ opacity:0,scale:0.96 }} whileInView={{ opacity:1,scale:1 }} viewport={{ once:true }} transition={{ delay:i*0.07 }} whileHover={{ y:-5 }}>
                 <Link to={`/properties?city=${c.city}`} style={{ textDecoration:'none',display:'block',borderRadius:18,overflow:'hidden',position:'relative',height:168,cursor:'pointer',boxShadow:'0 4px 16px rgba(10,22,40,0.1)' }}>
-                  <img src={c.img} alt={c.city} style={{ width:'100%',height:'100%',objectFit:'cover',transition:'transform 0.5s',display:'block' }}
+                  <img src={c.img} alt={c.city} referrerPolicy="no-referrer" loading="lazy" decoding="async" style={{ width:'100%',height:'100%',objectFit:'cover',transition:'transform 0.5s',display:'block' }}
                     onMouseEnter={e=>e.target.style.transform='scale(1.07)'}
                     onMouseLeave={e=>e.target.style.transform='scale(1)'}/>
                   <div style={{ position:'absolute',inset:0,background:'linear-gradient(to top,rgba(10,22,40,0.8) 0%,rgba(10,22,40,0.1) 65%)' }}/>
@@ -194,8 +195,8 @@ export default function Home() {
       <section style={{ padding:'88px 24px',background:'#f7f8fc' }}>
         <div style={{ maxWidth:1320,margin:'0 auto' }}>
           <div style={{ textAlign:'center',marginBottom:52 }}>
-            <span className="eyebrow" style={{ marginBottom:12,justifyContent:'center',display:'inline-flex' }}>Why EstateX</span>
-            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>The EstateX Advantage</h2>
+            <span className="eyebrow" style={{ marginBottom:12,justifyContent:'center',display:'inline-flex' }}>Why AIZAD</span>
+            <h2 className="font-display" style={{ fontSize:'clamp(1.8rem,3.5vw,2.6rem)',fontWeight:800,color:'#0a1628' }}>The AIZAD Advantage</h2>
           </div>
           <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:20 }}>
             {FEATS.map((f,i) => (
@@ -224,7 +225,7 @@ export default function Home() {
                 Ready to List<br/>Your Property?
               </h2>
               <p style={{ fontSize:'1rem',color:'rgba(255,255,255,0.6)',marginBottom:32,lineHeight:1.7,maxWidth:380 }}>
-                Join 12,000+ property owners. List in 5 minutes and reach thousands of verified buyers across India.
+                Create a listing, add your property details, and let interested buyers discover it on AIZAD.
               </p>
               <div style={{ display:'flex',flexWrap:'wrap',gap:12 }}>
                 <Link to="/add-property" style={{ textDecoration:'none' }}>
@@ -242,7 +243,7 @@ export default function Home() {
               </div>
             </div>
             <div style={{ flex:'1 1 300px',minHeight:320,position:'relative' }}>
-              <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&q=90" alt="cta"
+              <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&q=90" alt="cta" referrerPolicy="no-referrer" loading="lazy" decoding="async"
                 style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }}/>
               <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,rgba(10,22,40,0.45) 0%,transparent 50%)' }}/>
             </div>

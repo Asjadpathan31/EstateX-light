@@ -34,7 +34,7 @@ export default function PropertyCard({ property, index = 0 }) {
 
           {/* Image */}
           <div className="prop-img" style={{ position:'relative', height:220, overflow:'hidden' }}>
-            <img src={img} alt={property.title}
+            <img src={img} alt={property.title} referrerPolicy="no-referrer" loading="lazy" decoding="async"
               onError={e => e.target.src='https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=800&q=85'}
               style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
             <div style={{ position:'absolute', inset:0, background:'linear-gradient(to top,rgba(10,22,40,0.55) 0%,transparent 55%)' }}/>
