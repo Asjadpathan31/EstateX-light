@@ -157,7 +157,7 @@ def test_stale_worker_cannot_finalize_reclaimed_event(app, monkeypatch):
         db.session.execute(
             update(PartnerNotificationOutbox)
             .where(PartnerNotificationOutbox.id == event_id)
-            .values(locked_by="newer-worker", locked_at=datetime.utcnow())
+            .values(locked_by="newer-worker", lease_token="replacement-lease-token", locked_at=datetime.utcnow())
         )
         db.session.commit()
         return "sent", None
@@ -191,7 +191,6 @@ def test_reused_worker_id_cannot_finalize_previous_lease(app, monkeypatch):
         event_id = event.id
 
     def reclaim_with_same_worker_id(submission):
-        old_token = db.session.get(PartnerNotificationOutbox, event_id).lease_token
         db.session.execute(
             update(PartnerNotificationOutbox)
             .where(PartnerNotificationOutbox.id == event_id)
